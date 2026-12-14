@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>APM Clip Production - Synced Cloud MES</title>
+    <!-- Load Supabase JS Client Library Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* Core Styling - High Contrast Dark Theme */
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; background-color: #121212; color: #ffffff; }
+        
+        /* Navigation Bar (TABS) */
+        .navbar { background-color: #1a1a1a; overflow: hidden; display: flex; border-bottom: 4px solid #0056b3; }
+        .navbar button { background-color: inherit; color: #bbb; float: left; border: none; outline: none; cursor: pointer; padding: 16px 20px; transition: 0.2s; font-size: 15px; font-weight: bold; }
+        .navbar button:hover { background-color: #2a2a2a; color: #fff; }
+        .navbar button.active { background-color: #0056b3; color: white; border-bottom: 4px solid #00c0ff; }
+
+        .container { max-width: 1300px; margin: 20px auto; padding: 0 20px; }
+        .page { display: none; }
+        .page.active { display: block; }
+
+        h1, h2, h3 { color: #00c0ff; margin-top: 0; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .card { border: 1px solid #333; padding: 20px; border-radius: 6px; background: #1e1e1e; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        
+        /* Forms */
+        label { font-weight: bold; display: block; margin-bottom: 6px; color: #ccc; }
+        input[type="text"], select, textarea { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #444; border-radius: 4px; box-sizing: border-box; font-size: 16px; background-color: #2a2a2a; color: #fff; }
+        textarea { height: 120px; font-family: monospace; font-size: 13px; }
+
+        button.action-btn { width: 100%; padding: 14px; border: none; border-radius: 4px; color: white; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+        .btn-primary { background-color: #0056b3; }
+        .btn-primary:hover { background-color: #004085; }
+        .btn-success { background-color: #28a745; }
+        .btn-success:hover { background-color: #218838; }
+        .btn-danger { background-color: #dc3545; }
+        .btn-danger:hover { background-color: #c82333; }
+        .btn-warning { background-color: #e0a800; color: #000; }
+
+        /* Sticky Work Mode Toggle Buttons (Green = Start, Blue = Complete) */
+        .mode-btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        .mode-btn { padding: 18px; font-size: 18px; font-weight: bold; border-radius: 6px; cursor: pointer; border: 3px solid transparent; opacity: 0.35; transition: 0.15s; color: white; text-align: center; }
+        .mode-btn.start-btn { background-color: #28a745; } 
+        .mode-btn.complete-btn { background-color: #007bff; } 
+        .mode-btn.active { opacity: 1; border-color: #ffffff; box-shadow: 0 0 12px rgba(255,255,255,0.5); transform: scale(1.01); }
+
+        /* Preview Boxes */
+        .preview-box { background: #2a2a2a; padding: 15px; border-radius: 6px; border-left: 5px solid #00c0ff; margin-bottom: 15px; }
+        .preview-box p { margin: 6px 0; font-size: 15px; }
+        .badge-ok { background: #28a745; color: white; padding: 3px 8px; border-radius: 4px; font-size: 12px; }
+        .badge-err { background: #dc3545; color: white; padding: 3px 8px; border-radius: 4px; font-size: 12px; }
+
+        /* Search & Filter Bar on Dashboard */
+        .search-container { background: #000; border: 1px solid #222; padding: 15px; border-radius: 6px; margin-bottom: 20px; }
+        .search-row { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        .search-input { flex: 1; min-width: 260px; padding: 12px 14px; font-size: 16px; border-radius: 4px; border: 1px solid #00c0ff; background-color: #1a1a1a; color: #fff; margin-bottom: 0 !important; }
+        .filter-btn-group { display: flex; gap: 8px; }
+        .filter-btn { padding: 12px 16px; border: 2px solid #333; border-radius: 4px; background: #1a1a1a; color: #bbb; font-weight: bold; cursor: pointer; font-size: 14px; transition: 0.15s; }
+        .filter-btn:hover { background: #2a2a2a; color: #fff; }
+        .filter-btn.active-all { background: #0056b3; color: #fff; border-color: #00c0ff; }
+        .filter-btn.active-running { background: #856404; color: #fff; border-color: #ffc107; }
+        .filter-btn.active-complete { background: #155724; color: #fff; border-color: #28a745; }
+        .location-result { background: #112233; border-left: 5px solid #3498db; padding: 10px 15px; border-radius: 4px; font-size: 15px; font-weight: bold; color: #00c0ff; display: none; margin-top: 12px; }
+
+        /* KPI Dashboard Layout & Pure CSS Donut Charts */
+        .dashboard-header { text-align: center; margin-bottom: 20px; background: #000; padding: 15px; border-radius: 6px; border: 1px solid #222; }
+        .dashboard-header h2 { margin: 0; font-size: 24px; color: #fff; letter-spacing: 2px; }
+        .dashboard-header p { margin: 5px 0 0 0; color: #00c0ff; font-weight: bold; }
+
+        .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 25px; }
+        .kpi-card { background: #000; border: 1px solid #222; border-radius: 6px; padding: 15px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+        .kpi-card h4 { margin: 0 0 12px 0; font-size: 14px; color: #aaa; text-transform: uppercase; }
+        
+        .donut-chart { width: 115px; height: 115px; border-radius: 50%; background: conic-gradient(#00c0ff 0deg, #222 0deg); display: flex; align-items: center; justify-content: center; margin-bottom: 10px; box-shadow: inset 0 0 8px rgba(0,0,0,0.6); }
+        .donut-inner { width: 85px; height: 85px; border-radius: 50%; background: #000; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: bold; color: #00c0ff; }
+        .kpi-card.overdue-kpi .donut-inner { color: #ff3333; }
+        .kpi-sub { font-size: 12px; color: #888; margin-top: 4px; }
+
+        /* Four Column Kanban Board */
+        .board-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        .board-column { background: #000; border: 1px solid #222; border-radius: 6px; display: flex; flex-direction: column; height: 500px; }
+        .board-col-header { padding: 12px; font-weight: bold; text-align: center; font-size: 15px; letter-spacing: 1px; color: #fff; border-bottom: 2px solid #222; }
+        .board-col-header.shearing { background-color: #1c2833; border-top: 4px solid #3498db; }
+        .board-col-header.forming { background-color: #112233; border-top: 4px solid #00c0ff; }
+        .board-col-header.dipping { background-color: #1a252c; border-top: 4px solid #2ecc71; }
+        .board-col-header.overdue { background-color: #2c1a1d; border-top: 4px solid #e74c3c; }
+
+        .board-list { padding: 8px; overflow-y: auto; flex-grow: 1; }
+        .board-item { background: #161616; border: 1px solid #282828; border-radius: 4px; padding: 10px; margin-bottom: 8px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; transition: background 0.2s; }
+        .board-item.highlighted { background: #112233; border: 1px solid #3498db; }
+        .board-item span.status-running { color: #f39c12; font-weight: bold; }
+        .board-item span.status-complete { color: #2ecc71; font-weight: bold; }
+        .board-item .meta-text { color: #888; font-size: 11px; }
+
+        /* Station Table Mini Lists */
+        .station-table-mini { width: 100%; font-size: 13px; }
+        .station-table-mini th { background-color: #222; color: #888; border: 1px solid #333; padding: 6px; }
+        .station-table-mini td { border: 1px solid #222; padding: 6px; background-color: #111; }
+        
+        /* Log Console */
+        .log-box { height: 90px; overflow-y: scroll; background: #000; color: #00ff00; padding: 10px; font-family: monospace; font-size: 13px; border-radius: 4px; margin-top: 15px; border: 1px solid #333; }
+    </style>
+</head>
+<body>
+
+<!-- TOP NAVIGATION BAR -->
+<div class="navbar">
+    <button class="tab-btn active" onclick="openPage('page-dashboard', this)">1. Live Shopfloor Dashboard</button>
+    <button class="tab-btn" onclick="openPage('page-master', this)">2. Master Data Setup</button>
+    <button class="tab-btn" onclick="openPage('page-shearing', this)">3. Shearing Station</button>
+    <button class="tab-btn" onclick="openPage('page-forming', this)">4. Forming Station</button>
+    <button class="tab-btn" onclick="openPage('page-dipping', this)">5. Dipping Station</button>
+</div>
+
+<div class="container">
+
+    <!-- ==========================================
+         PAGE 1: LIVE DASHBOARD 
+         ========================================== -->
+    <div id="page-dashboard" class="page active">
+        
+        <div class="dashboard-header">
+            <h2>CLIP PRODUCTION JOB TRACKING</h2>
+            <p>APM COIL SPRINGS SDN BHD</p>
+        </div>
+
+        <!-- Search Box & Status Filter Buttons -->
+        <div class="search-container">
+            <div class="search-row">
+                <input type="text" id="dashboardSearch" class="search-input" placeholder="🔍 Type Job No to find live floor location..." oninput="handleSearchFilter()">
+                <div class="filter-btn-group">
+                    <button id="btnFilterRun" class="filter-btn" onclick="setDashboardFilter('RUNNING')">🟡 Filter Running Job</button>
+                    <button id="btnFilterComp" class="filter-btn" onclick="setDashboardFilter('COMPLETE')">🟢 Filter Complete Job</button>
+                    <button id="btnFilterAll" class="filter-btn active-all" onclick="setDashboardFilter('ALL')">🔄 Reset Filter (All)</button>
+                </div>
+            </div>
+            <div id="locationResult" class="location-result"></div>
+        </div>
+
+        <!-- KPI Row with Donut Charts -->
+        <div class="kpi-row">
+            <div class="kpi-card">
+                <h4>Shearing Complete</h4>
+                <div class="donut-chart" id="chart-shearing">
+                    <div class="donut-inner" id="kpi-shearing-pct">0.0%</div>
+                </div>
+                <div class="kpi-sub" id="kpi-shearing-count">0 of 0 Planned Jobs</div>
+            </div>
+            <div class="kpi-card">
+                <h4>Forming Complete</h4>
+                <div class="donut-chart" id="chart-forming">
+                    <div class="donut-inner" id="kpi-forming-pct">0.0%</div>
+                </div>
+                <div class="kpi-sub" id="kpi-forming-count">0 of 0 Planned Jobs</div>
+            </div>
+            <div class="kpi-card">
+                <h4>Dipping Complete</h4>
+                <div class="donut-chart" id="chart-dipping">
+                    <div class="donut-inner" id="kpi-dipping-pct">0.0%</div>
+                </div>
+                <div class="kpi-sub" id="kpi-dipping-count">0 of 0 Planned Jobs</div>
+            </div>
+            <div class="kpi-card overdue-kpi">
+                <h4>Over Due Date</h4>
+                <div class="donut-chart" id="chart-overdue">
+                    <div class="donut-inner" id="kpi-overdue-pct">0.0%</div>
+                </div>
+                <div class="kpi-sub" id="kpi-overdue-count">0 Overdue Jobs</div>
+            </div>
+        </div>
+
+        <!-- Four Column Board -->
+        <div class="board-row">
+            <div class="board-column">
+                <div class="board-col-header shearing">SHEARING (Recent 20)</div>
+                <div class="board-list" id="list-shearing"></div>
+            </div>
+            <div class="board-column">
+                <div class="board-col-header forming">FORMING (Recent 20)</div>
+                <div class="board-list" id="list-forming"></div>
+            </div>
+            <div class="board-column">
+                <div class="board-col-header dipping">DIPPING (Recent 20)</div>
+                <div class="board-list" id="list-dipping"></div>
+            </div>
+            <div class="board-column">
+                <div class="board-col-header overdue">OVER TARGET DATE</div>
+                <div class="board-list" id="list-overdue"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         PAGE 2: MASTER DATA SETUP
+         ========================================== -->
+    <div id="page-master" class="page">
+        <h2>Master Schedule Data Management</h2>
+        <div class="grid">
+            <div class="card">
+                <h3>Paste from Excel</h3>
+                <p style="font-size: 13px; color: #aaa;">Copy columns from Excel: <b>Job No | Part No | Process | Target Date | Quantity</b> and paste here.</p>
+                <textarea id="excelPasteBox" placeholder="26KLS1188&#9;CP47057&#9;SHEARING&#9;2026-11-20&#9;432"></textarea>
+                <button class="action-btn btn-success" onclick="importMasterData()">Save to Cloud & Initialize Shearing</button>
+                <button class="action-btn btn-danger" onclick="clearAllDatabases()">Reset / Delete All Database Records</button>
+            </div>
+
+            <div class="card">
+                <h3>Master Database Summary</h3>
+                <p>Total Registered Jobs: <strong id="masterCount" style="color: #00c0ff; font-size: 18px;">0</strong></p>
+                <div style="max-height: 250px; overflow-y: auto;">
+                    <table class="station-table-mini" id="masterTable">
+                        <thead>
+                            <tr><th>Job No</th><th>Part No</th><th>Stage</th><th>Target Date</th><th>Qty</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         PAGE 3: SHEARING STATION (COMPLETE ONLY MODE)
+         ========================================== -->
+    <div id="page-shearing" class="page">
+        <h2>Station 1: SHEARING Station</h2>
+        <div class="card" style="max-width: 650px; margin: 0 auto;">
+            <form onsubmit="handleShearingScan(event)">
+                <div class="mode-btn-group" style="grid-template-columns: 1fr;">
+                    <div class="mode-btn complete-btn active" style="cursor: default;">
+                        ✓ MODE LOCKED: COMPLETE SHEARING
+                    </div>
+                </div>
+                
+                <label>Scan Job Number (9 Characters)</label>
+                <input type="text" id="input_SHEARING" maxlength="9" placeholder="Scan barcode here..." oninput="previewMasterLookup('SHEARING')" required autocomplete="off">
+
+                <div id="preview_SHEARING" class="preview-box">
+                    <p><strong>Status:</strong> Waiting for barcode...</p>
+                </div>
+
+                <button type="submit" class="action-btn btn-primary">Submit Shearing COMPLETE</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         PAGE 4: FORMING STATION (STICKY BUTTONS)
+         ========================================== -->
+    <div id="page-forming" class="page">
+        <h2>Station 2: FORMING Station</h2>
+        <div class="card" style="max-width: 650px; margin: 0 auto;">
+            <form onsubmit="handleStationScan(event, 'FORMING')">
+                <label>Click Mode Once Before Scanning (Stays Locked):</label>
+                <div class="mode-btn-group">
+                    <button type="button" id="btn_START_FORMING" class="mode-btn start-btn active" onclick="setStationMode('FORMING', 'START')">
+                        ▶ START (RUNNING)
+                    </button>
+                    <button type="button" id="btn_COMPLETE_FORMING" class="mode-btn complete-btn" onclick="setStationMode('FORMING', 'COMPLETE')">
+                        ✓ COMPLETE
+                    </button>
+                </div>
+
+                <label>Scan Job Number (9 Characters)</label>
+                <input type="text" id="input_FORMING" maxlength="9" placeholder="Scan barcode here..." oninput="previewMasterLookup('FORMING')" required autocomplete="off">
+
+                <div id="preview_FORMING" class="preview-box">
+                    <p><strong>Status:</strong> Waiting for barcode...</p>
+                </div>
+
+                <button type="submit" class="action-btn btn-success" id="submit_FORMING">Record Forming (START)</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         PAGE 5: DIPPING STATION (STICKY BUTTONS)
+         ========================================== -->
+    <div id="page-dipping" class="page">
+        <h2>Station 3: DIPPING Station</h2>
+        <div class="card" style="max-width: 650px; margin: 0 auto;">
+            <form onsubmit="handleStationScan(event, 'DIPPING')">
+                <label>Click Mode Once Before Scanning (Stays Locked):</label>
+                <div class="mode-btn-group">
+                    <button type="button" id="btn_START_DIPPING" class="mode-btn start-btn active" onclick="setStationMode('DIPPING', 'START')">
+                        ▶ START (RUNNING)
+                    </button>
+                    <button type="button" id="btn_COMPLETE_DIPPING" class="mode-btn complete-btn" onclick="setStationMode('DIPPING', 'COMPLETE')">
+                        ✓ COMPLETE
+                    </button>
+                </div>
+
+                <label>Scan Job Number (9 Characters)</label>
+                <input type="text" id="input_DIPPING" maxlength="9" placeholder="Scan barcode here..." oninput="previewMasterLookup('DIPPING')" required autocomplete="off">
+
+                <div id="preview_DIPPING" class="preview-box">
+                    <p><strong>Status:</strong> Waiting for barcode...</p>
+                </div>
+
+                <button type="submit" class="action-btn btn-success" id="submit_DIPPING">Record Dipping (START)</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- SYSTEM CONSOLE -->
+    <div id="sysLog" class="log-box">System Sync Engine Initializing...<br></div>
+
+</div>
+
+<script>
+    // ==========================================
+    // 1. DATABASE CONFIGURATION (SUPABASE REAL-TIME)
+    // ==========================================
+    const SUPABASE_URL = "https://qiayobxozpairewnbslh.supabase.co"; 
+    const SUPABASE_KEY = "sb_publishable_ITZyE2x4QH2-fZWsAmc69Q_ZN4SeNxw"; 
+
+    
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // Sticky Selection States
+    const stationMode = { FORMING: "START", DIPPING: "START" };
+    let currentDashboardFilter = "ALL";
+    let masterRecordsList = [];
+
+    // Initialize Connection
+    async function init() {
+        try {
+            log("Connecting to Supabase PostgreSQL Database...");
+            await fetchMasterData();
+            await refreshAllViews();
+            log("Real-Time cloud sync connected.");
+
+            // Listen to real-time shopfloor scan events dynamically
+            supabase
+                .channel('schema-db-changes')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'job_status' }, payload => {
+                    log(`Real-Time Sync: Shopfloor board updated.`);
+                    refreshAllViews();
+                })
+                .subscribe();
+
+        } catch (error) {
+            log("Sync Connection Error: " + error.message);
+        }
+    }
+
+    function log(msg) {
+        const box = document.getElementById("sysLog");
+        box.innerHTML += `[${new Date().toLocaleTimeString()}] ${msg}<br>`;
+        box.scrollTop = box.scrollHeight;
+    }
+
+    // ==========================================
+    // 2. TAB CONTROL NAVIGATION
+    // ==========================================
+    function openPage(pageId, btnElement) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(pageId).classList.add('active');
+        btnElement.classList.add('active');
+
+        if (pageId === 'page-shearing') document.getElementById('input_SHEARING').focus();
+        if (pageId === 'page-forming') document.getElementById('input_FORMING').focus();
+        if (pageId === 'page-dipping') document.getElementById('input_DIPPING').focus();
+        
+        refreshAllViews();
+    }
+
+    // Toggle Sticky Start/Complete Buttons on Forming & Dipping
+    function setStationMode(process, mode) {
+        stationMode[process] = mode;
+        const startBtn = document.getElementById(`btn_START_${process}`);
+        const compBtn = document.getElementById(`btn_COMPLETE_${process}`);
+        const submitBtn = document.getElementById(`submit_${process}`);
+
+        if (mode === "START") {
+            startBtn.classList.add("active");
+            compBtn.classList.remove("active");
+            submitBtn.style.backgroundColor = "#28a745";
+            submitBtn.innerText = `Record ${process} (START)`;
+        } else {
+            compBtn.classList.add("active");
+            startBtn.classList.remove("active");
+            submitBtn.style.backgroundColor = "#007bff";
+            submitBtn.innerText = `Record ${process} (COMPLETE)`;
+        }
+        document.getElementById(`input_${process}`).focus();
+    }
+
+    // Dashboard Filter Button Handler
+    function setDashboardFilter(filterType) {
+        currentDashboardFilter = filterType;
+        document.getElementById("btnFilterRun").className = "filter-btn" + (filterType === "RUNNING" ? " active-running" : "");
+        document.getElementById("btnFilterComp").className = "filter-btn" + (filterType === "COMPLETE" ? " active-complete" : "");
+        document.getElementById("btnFilterAll").className = "filter-btn" + (filterType === "ALL" ? " active-all" : "");
+        refreshAllViews();
+    }
+
+    // Update CSS Conic-Gradient Donut Chart
+    function updateDonutChart(elementId, percentage, colorHex) {
+        const deg = (Math.min(Math.max(parseFloat(percentage), 0), 100) / 100) * 360;
+        const chartEl = document.getElementById(elementId);
+        if (chartEl) {
+            chartEl.style.background = `conic-gradient(${colorHex} ${deg}deg, #222 ${deg}deg)`;
+        }
+    }
+
+    // ==========================================
+    // 3. MASTER DATA COPY-PASTE ENGINE (CLOUD)
+    // ==========================================
+    async function fetchMasterData() {
+        const { data, error } = await supabase.from('master_data').select('*');
+        if (error) throw error;
+        masterRecordsList = data;
+        
+        // Render Master setup table
+        const masterTbody = document.querySelector("#masterTable tbody");
+        masterTbody.innerHTML = "";
+        masterRecordsList.slice(0, 50).forEach(v => {
+            masterTbody.innerHTML += `<tr><td>${v.job_no}</td><td>${v.part_no}</td><td>${v.master_process}</td><td>${v.target_date}</td><td>${v.quantity}</td></tr>`;
+        });
+        document.getElementById("masterCount").innerText = masterRecordsList.length;
+    }
+
+    async function importMasterData() {
+        const rawText = document.getElementById("excelPasteBox").value.trim();
+        if (!rawText) { alert("Please paste data from Excel first!"); return; }
+
+        const lines = rawText.split(/\r?\n/);
+        const masterRows = [];
+        const statusRows = [];
+        const historyRows = [];
+        const timestamp = new Date().toISOString();
+
+        lines.forEach(line => {
+            if (!line.trim()) return;
+            const cols = line.includes("\t") ? line.split("\t") : line.split(",");
+            if (cols.length < 5) return;
+
+            const jobNo = cols[0].trim().toUpperCase();
+            if (jobNo === "JOB NO" || jobNo.length !== 9) return;
+
+            const partNo = cols[1].trim().toUpperCase();
+            const targetDate = cols[3].trim();
+            const quantity = parseInt(cols[4].trim()) || 0;
+
+            masterRows.push({
+                job_no: jobNo, part_no: partNo, master_process: cols[2].trim().toUpperCase(),
+                target_date: targetDate, quantity: quantity
+            });
+
+            // Automatically set all uploaded jobs to Shearing RUNNING
+            statusRows.push({
+                jn_process: `${jobNo}_SHEARING`, job_no: jobNo, part_no: partNo,
+                process: "SHEARING", status: "RUNNING", quantity: quantity,
+                target_date: targetDate, last_update: timestamp
+            });
+
+            historyRows.push({
+                job_no: jobNo, part_no: partNo, process: "SHEARING", action: "START",
+                quantity: quantity, target_date: targetDate, timestamp: timestamp
+            });
+        });
+
+        if (masterRows.length === 0) return;
+
+        log(`Uploading ${masterRows.length} jobs to Cloud...`);
+        const res1 = await supabase.from('master_data').upsert(masterRows);
+        const res2 = await supabase.from('job_status').upsert(statusRows);
+        const res3 = await supabase.from('job_history').insert(historyRows);
+
+        if (res1.error || res2.error || res3.error) {
+            alert("Database Error! Details: " + (res1.error?.message || res2.error?.message));
+            return;
+        }
+
+        log(`Successfully saved ${masterRows.length} jobs. Shearing automatically set to RUNNING.`);
+        document.getElementById("excelPasteBox").value = "";
+        await fetchMasterData();
+        refreshAllViews();
+    }
+
+    // ==========================================
+    // 4. STATION LOOKUP PREVIEWS
+    // ==========================================
+    function previewMasterLookup(process) {
+        const inputVal = document.getElementById(`input_${process}`).value.trim().toUpperCase();
+        const previewDiv = document.getElementById(`preview_${process}`);
+
+        if (inputVal.length !== 9) {
+            previewDiv.innerHTML = `<p><strong>Status:</strong> Waiting for barcode...</p>`;
+            return;
+        }
+
+        const master = masterRecordsList.find(m => m.job_no === inputVal);
+        if (master) {
+            previewDiv.innerHTML = `<p><strong>Status:</strong> <span class="badge-ok">VALID JOB</span></p>
+                                    <p><strong>Part:</strong> ${master.part_no} | <strong>Qty:</strong> ${master.quantity} | <strong>Target:</strong> ${master.target_date}</p>`;
+        } else {
+            previewDiv.innerHTML = `<p><strong>Status:</strong> <span class="badge-err">NOT IN SCHEDULE!</span></p>`;
+        }
+    }
+
+    // ==========================================
+    // 5. SCAN WRITE ENGINE (CLOUD WRITE + BACKFLUSH)
+    // ==========================================
+    async function handleShearingScan(event) {
+        event.preventDefault();
+        const inputEl = document.getElementById("input_SHEARING");
+        const jobNo = inputEl.value.trim().toUpperCase();
+
+        if (jobNo.length !== 9) { alert("Job Number must be exactly 9 characters!"); return; }
+
+        const master = masterRecordsList.find(m => m.job_no === jobNo);
+        if (!master) {
+            alert(`Poka-Yoke Error: Job "${jobNo}" not in master schedule.`);
+            inputEl.select();
+            return;
+        }
+
+        const timestamp = new Date().toISOString();
+        
+        await supabase.from('job_history').insert({
+            job_no: jobNo, part_no: master.part_no, process: "SHEARING", action: "COMPLETE",
+            quantity: master.quantity, target_date: master.target_date, timestamp: timestamp
+        });
+
+        await supabase.from('job_status').upsert({
+            jn_process: `${jobNo}_SHEARING`, job_no: jobNo, part_no: master.part_no,
+            process: "SHEARING", status: "COMPLETE", quantity: master.quantity,
+            target_date: master.target_date, last_update: timestamp
+        });
+
+        log(`Logged SHEARING COMPLETE for ${jobNo}`);
+        inputEl.value = "";
+        previewMasterLookup("SHEARING");
+        inputEl.focus();
+        refreshAllViews();
+    }
+
+    async function handleStationScan(event, process) {
+        event.preventDefault();
+        const inputEl = document.getElementById(`input_${process}`);
+        const jobNo = inputEl.value.trim().toUpperCase();
+        const action = stationMode[process];
+
+        if (jobNo.length !== 9) { alert("Job Number must be exactly 9 characters!"); return; }
+
+        const master = masterRecordsList.find(m => m.job_no === jobNo);
+        if (!master) {
+            alert(`Poka-Yoke Error: Job "${jobNo}" not in schedule.`);
+            inputEl.select();
+            return;
+        }
+
+        const statusVal = (action === "START") ? "RUNNING" : "COMPLETE";
+        const timestamp = new Date().toISOString();
+        const statusUpdates = [];
+
+        // Current station update
+        statusUpdates.push({
+            jn_process: `${jobNo}_${process}`, job_no: jobNo, part_no: master.part_no,
+            process: process, status: statusVal, quantity: master.quantity,
+            target_date: master.target_date, last_update: timestamp
+        });
+
+        // Back-flush rules (Triggers on BOTH Running/Start and Complete!)
+        if (process === "FORMING") {
+            statusUpdates.push({
+                jn_process: `${jobNo}_SHEARING`, job_no: jobNo, part_no: master.part_no,
+                process: "SHEARING", status: "COMPLETE", quantity: master.quantity,
+                target_date: master.target_date, last_update: timestamp
+            });
+        } else if (process === "DIPPING") {
+            statusUpdates.push({
+                jn_process: `${jobNo}_SHEARING`, job_no: jobNo, part_no: master.part_no,
+                process: "SHEARING", status: "COMPLETE", quantity: master.quantity,
+                target_date: master.target_date, last_update: timestamp
+            });
+            statusUpdates.push({
+                jn_process: `${jobNo}_FORMING`, job_no: jobNo, part_no: master.part_no,
+                process: "FORMING", status: "COMPLETE", quantity: master.quantity,
+                target_date: master.target_date, last_update: timestamp
+            });
+        }
+
+        // Write batch to Supabase
+        await supabase.from('job_history').insert({
+            job_no: jobNo, part_no: master.part_no, process: process, action: action,
+            quantity: master.quantity, target_date: master.target_date, timestamp: timestamp
+        });
+        await supabase.from('job_status').upsert(statusUpdates);
+
+        log(`Logged ${process} [${statusVal}] for ${jobNo}`);
+        inputEl.value = "";
+        previewMasterLookup(process);
+        inputEl.focus();
+        refreshAllViews();
+    }
+
+    // ==========================================
+    // 6. DASHBOARD & BOARD RENDERING (CLOUD-SYNCED)
+    // ==========================================
+    async function refreshAllViews() {
+        const listShearing = document.getElementById("list-shearing");
+        const listForming = document.getElementById("list-forming");
+        const listDipping = document.getElementById("list-dipping");
+        const listOverdue = document.getElementById("list-overdue");
+
+        listShearing.innerHTML = "";
+        listForming.innerHTML = "";
+        listDipping.innerHTML = "";
+        listOverdue.innerHTML = "";
+
+        // Query active statuses from Supabase
+        const { data: activeStatuses, error } = await supabase.from('job_status').select('*');
+        if (error) return;
+
+        let overdueJobsSet = new Set();
+        const today = new Date();
+        today.setHours(0,0,0,0);
+
+        let shearingList = [];
+        let formingList = [];
+        let dippingList = [];
+
+        activeStatuses.forEach(v => {
+            const dateObj = new Date(v.target_date);
+            const isOverdue = (v.status === "RUNNING" && dateObj < today);
+            const statusClass = (v.status === "RUNNING") ? "status-running" : "status-complete";
+
+            const passesFilter = (currentDashboardFilter === "ALL" || v.status === currentDashboardFilter);
+
+            if (passesFilter) {
+                const itemHTML = `
+                    <div class="board-item" data-job="${v.job_no}" data-status="${v.status}">
+                        <div>
+                            <strong>${v.job_no}</strong> <span class="meta-text">(${v.part_no})</span><br>
+                            <span class="meta-text">Qty: ${v.quantity} | Due: ${v.target_date}</span>
+                        </div>
+                        <span class="${statusClass}">${v.status}</span>
+                    </div>
+                `;
+
+                if (v.process === "SHEARING") shearingList.push({ html: itemHTML, time: v.last_update });
+                else if (v.process === "FORMING") formingList.push({ html: itemHTML, time: v.last_update });
+                else if (v.process === "DIPPING") dippingList.push({ html: itemHTML, time: v.last_update });
+            }
+
+            if (isOverdue) {
+                overdueJobsSet.add(v.job_no);
+                if (passesFilter) {
+                    listOverdue.innerHTML += `
+                        <div class="board-item" data-job="${v.job_no}" data-status="${v.status}" style="border-left: 4px solid #ff3333;">
+                            <div>
+                                <strong style="color: #ff3333;">${v.job_no}</strong> <span class="meta-text">(${v.part_no})</span><br>
+                                <span class="meta-text">Process: ${v.process} | Due: ${v.target_date}</span>
+                            </div>
+                            <span class="${statusClass}">${v.status}</span>
+                        </div>
+                    `;
+                }
+            }
+        });
+
+        // Limit boards to last 20 rows for fast DOM rendering
+        shearingList.sort((a,b) => new Date(b.time) - new Date(a.time)).slice(0, 20).forEach(item => listShearing.innerHTML += item.html);
+        formingList.sort((a,b) => new Date(b.time) - new Date(a.time)).slice(0, 20).forEach(item => listForming.innerHTML += item.html);
+        dippingList.sort((a,b) => new Date(b.time) - new Date(a.time)).slice(0, 20).forEach(item => listDipping.innerHTML += item.html);
+
+        // Completion Percentages based STRICTLY on Total planned Master Schedule
+        const totalMasterJobs = masterRecordsList.length;
+        let shearingComplete = activeStatuses.filter(v => v.process === "SHEARING" && v.status === "COMPLETE").length;
+        let formingComplete = activeStatuses.filter(v => v.process === "FORMING" && v.status === "COMPLETE").length;
+        let dippingComplete = activeStatuses.filter(v => v.process === "DIPPING" && v.status === "COMPLETE").length;
+        const overdueCount = overdueJobsSet.size;
+
+        const shearingPct = totalMasterJobs ? ((shearingComplete / totalMasterJobs) * 100).toFixed(1) : "0.0";
+        const formingPct = totalMasterJobs ? ((formingComplete / totalMasterJobs) * 100).toFixed(1) : "0.0";
+        const dippingPct = totalMasterJobs ? ((dippingComplete / totalMasterJobs) * 100).toFixed(1) : "0.0";
+        const overduePct = totalMasterJobs ? ((overdueCount / totalMasterJobs) * 100).toFixed(1) : "0.0";
+
+        // Render Gauges
+        document.getElementById("kpi-shearing-pct").innerText = shearingPct + "%";
+        document.getElementById("kpi-shearing-count").innerText = `${shearingComplete} of ${totalMasterJobs} Complete`;
+        updateDonutChart("chart-shearing", shearingPct, "#3498db");
+
+        document.getElementById("kpi-forming-pct").innerText = formingPct + "%";
+        document.getElementById("kpi-forming-count").innerText = `${formingComplete} of ${totalMasterJobs} Complete`;
+        updateDonutChart("chart-forming", formingPct, "#00c0ff");
+
+        document.getElementById("kpi-dipping-pct").innerText = dippingPct + "%";
+        document.getElementById("kpi-dipping-count").innerText = `${dippingComplete} of ${totalMasterJobs} Complete`;
+        updateDonutChart("chart-dipping", dippingPct, "#2ecc71");
+
+        document.getElementById("kpi-overdue-pct").innerText = overduePct + "%";
+        document.getElementById("kpi-overdue-count").innerText = `${overdueCount} Overdue Jobs`;
+        updateDonutChart("chart-overdue", overduePct, "#ff3333");
+
+        handleSearchFilter();
+    }
+
+    // Real-Time Search Filter
+    function handleSearchFilter() {
+        const query = document.getElementById("dashboardSearch").value.trim().toUpperCase();
+        const locationDiv = document.getElementById("locationResult");
+        const items = document.querySelectorAll(".board-item");
+
+        if (!query) {
+            items.forEach(item => { item.style.display = "flex"; item.classList.remove("highlighted"); });
+            locationDiv.style.display = "none";
+            return;
+        }
+
+        let matchedCount = 0;
+        let foundLocations = [];
+
+        items.forEach(item => {
+            const jobNoAttr = item.getAttribute("data-job");
+            if (jobNoAttr && jobNoAttr.includes(query)) {
+                item.style.display = "flex";
+                item.classList.add("highlighted");
+                matchedCount++;
+
+                const parentColId = item.parentElement.id;
+                let colName = "";
+                if (parentColId === "list-shearing") colName = "SHEARING";
+                if (parentColId === "list-forming") colName = "FORMING";
+                if (parentColId === "list-dipping") colName = "DIPPING";
+                
+                const statusSpan = item.querySelector("span") ? item.querySelector("span").innerText : "PENDING";
+                if (colName) foundLocations.push({ stage: colName, status: statusSpan });
+            } else {
+                item.style.display = "none";
+                item.classList.remove("highlighted");
+            }
+        });
+
+        if (foundLocations.length > 0) {
+            let finalStage = "SHEARING", finalStatus = "RUNNING";
+            const dip = foundLocations.find(l => l.stage === "DIPPING");
+            const form = foundLocations.find(l => l.stage === "FORMING");
+            const shear = foundLocations.find(l => l.stage === "SHEARING");
+
+            if (dip) { finalStage = "DIPPING"; finalStatus = dip.status; }
+            else if (form) { finalStage = "FORMING"; finalStatus = form.status; }
+            else if (shear) { finalStage = "SHEARING"; finalStatus = shear.status; }
+
+            locationDiv.style.display = "block";
+            locationDiv.style.borderColor = finalStatus === "RUNNING" ? "#f39c12" : "#2ecc71";
+            locationDiv.innerHTML = `📍 Live Location: Job No <b style='color:#fff;'>${query}</b> is currently at <b style='color:#00c0ff;'>${finalStage} Station</b> [Status: <span style='color:${finalStatus === "RUNNING" ? "#f39c12" : "#2ecc71"};'>${finalStatus}</span>]`;
+        } else {
+            locationDiv.style.display = "block";
+            locationDiv.style.borderColor = "#ff3333";
+            locationDiv.innerHTML = `❌ Job No "${query}" not found in active shopfloor tracks.`;
+        }
+    }
+
+    // Clear Central Cloud DB
+    async function clearAllDatabases() {
+        if (confirm("DANGER: Wiping out the database will clear all cloud entries! Are you sure?")) {
+            log("Clearing Database Tables on Cloud...");
+            const res1 = await supabase.from('master_data').delete().neq('job_no', '_');
+            const res2 = await supabase.from('job_status').delete().neq('job_no', '_');
+            const res3 = await supabase.from('job_history').delete().neq('job_no', '_');
+            
+            log("All databases cleared.");
+            await fetchMasterData();
+            refreshAllViews();
+        }
+    }
+
+    // Initialize Page load
+    window.onload = init;
+</script>
+</body>
+</html>
