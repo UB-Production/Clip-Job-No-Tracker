@@ -1,0 +1,2050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>APM COIL SPRINGS SDN BHD - Clip Production & Output Monitor</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    /* Core Styling - High Contrast Dark Theme */
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; background-color: #121212; color: #ffffff; }
+
+    /* Navigation Bar (TABS) */
+    .navbar { background-color: #1a1a1a; overflow: hidden; display: flex; border-bottom: 4px solid #0056b3; flex-wrap: wrap; }
+    .navbar button { background-color: inherit; color: #bbb; float: left; border: none; outline: none; cursor: pointer; padding: 16px 20px; transition: 0.2s; font-size: 15px; font-weight: bold; }
+    .navbar button:hover { background-color: #2a2a2a; color: #fff; }
+    .navbar button.active { background-color: #0056b3; color: white; border-bottom: 4px solid #00c0ff; }
+
+    .container { max-width: 1300px; margin: 20px auto; padding: 0 20px; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    h1, h2, h3 { color: #00c0ff; margin-top: 0; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .card { border: 1px solid #333; padding: 20px; border-radius: 6px; background: #1e1e1e; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+
+    /* Forms */
+    label { font-weight: bold; display: block; margin-bottom: 6px; color: #ccc; }
+    input[type="text"], select, textarea { width: 100%; padding: 14px; margin-bottom: 15px; border: 1px solid #444; border-radius: 4px; box-sizing: border-box; font-size: 18px; background-color: #2a2a2a; color: #fff; }
+    textarea { height: 120px; font-family: monospace; font-size: 13px; }
+
+    button.action-btn { width: 100%; padding: 14px; border: none; border-radius: 4px; color: white; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+    .btn-primary { background-color: #0056b3; }
+    .btn-primary:hover { background-color: #004085; }
+    .btn-success { background-color: #28a745; }
+    .btn-success:hover { background-color: #218838; }
+    .btn-danger { background-color: #dc3545; }
+    .btn-danger:hover { background-color: #c82333; }
+    .btn-warning { background-color: #e0a800; color: #000; }
+
+    /* Sticky Work Mode Toggle Buttons (Green = Start, Blue = Complete) */
+    .mode-btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+    .mode-btn { padding: 18px; font-size: 18px; font-weight: bold; border-radius: 6px; cursor: pointer; border: 3px solid transparent; opacity: 0.35; transition: 0.15s; color: white; text-align: center; }
+    .mode-btn.start-btn { background-color: #28a745; }
+    .mode-btn.complete-btn { background-color: #007bff; }
+    .mode-btn.active { opacity: 1; border-color: #ffffff; box-shadow: 0 0 12px rgba(255,255,255,0.5); transform: scale(1.01); }
+
+    /* Preview Boxes */
+    .preview-box { background: #2a2a2a; padding: 15px; border-radius: 6px; border-left: 5px solid #00c0ff; margin-bottom: 15px; }
+    .preview-box p { margin: 6px 0; font-size: 15px; }
+    .badge-ok { background: #28a745; color: white; padding: 3px 8px; border-radius: 4px; font-size: 12px; }
+    .badge-err { background: #dc3545; color: white; padding: 3px 8px; border-radius: 4px; font-size: 12px; }
+
+    /* KPI Dashboard Layout & Donut Charts */
+    .dashboard-header { text-align: center; margin-bottom: 20px; background: #000; padding: 15px; border-radius: 6px; border: 1px solid #222; }
+    .dashboard-header h2 { margin: 0; font-size: 24px; color: #fff; letter-spacing: 2px; }
+    .dashboard-header p { margin: 5px 0 0 0; color: #00c0ff; font-weight: bold; }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 25px; }
+    .kpi-card { background: #000; border: 1px solid #222; border-radius: 6px; padding: 15px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+    .kpi-card h4 { margin: 0 0 12px 0; font-size: 14px; color: #aaa; text-transform: uppercase; }
+
+    .donut-chart { width: 115px; height: 115px; border-radius: 50%; background: conic-gradient(#00c0ff 0deg, #222 0deg); display: flex; align-items: center; justify-content: center; margin-bottom: 10px; box-shadow: inset 0 0 8px rgba(0,0,0,0.6); }
+    .donut-inner { width: 85px; height: 85px; border-radius: 50%; background: #000; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: bold; color: #00c0ff; }
+    .kpi-card.overdue-kpi .donut-inner { color: #ff3333; }
+    .kpi-sub { font-size: 12px; color: #888; margin-top: 4px; }
+    .kpi-card.clickable { cursor: pointer; transition: 0.15s; }
+    .kpi-card.clickable:hover, .kpi-card.clickable:focus { border-color: #00c0ff; background: #0d1a24; outline: none; }
+
+    /* Search & Filter Bar on Dashboard */
+    .search-container { background: #000; border: 1px solid #222; padding: 15px; border-radius: 6px; margin-bottom: 20px; }
+    .search-row { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+    .search-input { flex: 1; min-width: 260px; padding: 12px 14px; font-size: 16px; border-radius: 4px; border: 1px solid #00c0ff; background-color: #1a1a1a; color: #fff; margin-bottom: 0 !important; }
+    .filter-btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .filter-btn { padding: 12px 16px; border: 2px solid #333; border-radius: 4px; background: #1a1a1a; color: #bbb; font-weight: bold; cursor: pointer; font-size: 14px; transition: 0.15s; }
+    .filter-btn:hover { background: #2a2a2a; color: #fff; }
+    .filter-btn.active-all { background: #0056b3; color: #fff; border-color: #00c0ff; }
+    .filter-btn.active-running { background: #856404; color: #fff; border-color: #ffc107; }
+    .filter-btn.active-complete { background: #155724; color: #fff; border-color: #28a745; }
+    .location-result { background: #112233; border-left: 5px solid #3498db; padding: 10px 15px; border-radius: 4px; font-size: 15px; font-weight: bold; color: #00c0ff; display: none; margin-top: 12px; }
+
+    /* Four Column Kanban Board */
+    .board-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .board-column { background: #000; border: 1px solid #222; border-radius: 6px; display: flex; flex-direction: column; height: 500px; }
+    .board-col-header { padding: 12px; font-weight: bold; text-align: center; font-size: 15px; letter-spacing: 1px; color: #fff; border-bottom: 2px solid #222; }
+    .board-col-header.shearing { background-color: #1c2833; border-top: 4px solid #3498db; }
+    .board-col-header.forming { background-color: #112233; border-top: 4px solid #00c0ff; }
+    .board-col-header.dipping { background-color: #1a252c; border-top: 4px solid #2ecc71; }
+    .board-col-header.overdue { background-color: #2c1a1d; border-top: 4px solid #e74c3c; }
+
+    .board-list { padding: 8px; overflow-y: auto; flex-grow: 1; }
+    .board-item { background: #161616; border: 1px solid #282828; border-radius: 4px; padding: 10px; margin-bottom: 8px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; transition: background 0.2s; }
+    .board-item.highlighted { background: #112233; border: 1px solid #3498db; }
+    .board-item span.status-running { color: #f39c12; font-weight: bold; }
+    .board-item span.status-complete { color: #2ecc71; font-weight: bold; }
+    .board-item .meta-text { color: #888; font-size: 11px; }
+
+    /* Station Table Mini Lists */
+    .station-table-mini { width: 100%; font-size: 13px; border-collapse: collapse; }
+    .station-table-mini th { background-color: #222; color: #888; border: 1px solid #333; padding: 6px; text-align: left; }
+    .station-table-mini td { border: 1px solid #222; padding: 6px; background-color: #111; }
+
+    /* Log Console */
+    .log-box { height: 95px; overflow-y: scroll; background: #000; color: #00ff00; padding: 10px; font-family: monospace; font-size: 13px; border-radius: 4px; margin-top: 15px; border: 1px solid #333; }
+
+    /* Clip Output Monitor Styles */
+    .btn-secondary { background-color: #495057; }
+    .btn-secondary:hover { background-color: #343a40; }
+    .clip-achievement-badge { background: #28a745; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; margin-left: 4px; }
+    .clip-output-section { background: #1e1e1e; border: 1px solid #333; border-radius: 6px; padding: 18px; }
+    .clip-table { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+    .clip-table th, .clip-table td { border: 1px solid #333; padding: 10px 12px; text-align: left; }
+    .clip-table th { background: #111; color: #00c0ff; }
+    .clip-table tfoot td { background: #141414; border-top: 2px solid #00c0ff; }
+    .clip-variance-positive { color: #2ecc71; font-weight: bold; }
+    .clip-variance-negative { color: #e74c3c; font-weight: bold; }
+    .schedule-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+    .schedule-day-card { background: #121212; border: 1px solid #2e2e2e; border-radius: 6px; padding: 10px; text-align: center; }
+    .schedule-day-card .day-date { font-size: 12px; color: #aaa; margin-bottom: 4px; }
+    .schedule-day-card .day-qty { font-size: 18px; font-weight: bold; color: #00c0ff; }
+
+    /* Mobile Camera Scanner Modal */
+    .cam-modal {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.92); z-index: 9999; flex-direction: column;
+      align-items: center; justify-content: center; padding: 15px; box-sizing: border-box;
+    }
+    .cam-modal.open { display: flex; }
+    #qr-reader { width: 100%; max-width: 420px; background: #000; border: 2px solid #00c0ff; border-radius: 8px; overflow: hidden; }
+    .btn-cam {
+      width: 100%; padding: 14px; margin-bottom: 12px; font-size: 16px; font-weight: bold;
+      background: #17a2b8; color: #fff; border: none; border-radius: 4px; cursor: pointer;
+    }
+    .btn-cam:hover { background: #138496; }
+
+    /* AUTO-SORT LAYOUT FOR MOBILE BROWSERS */
+    @media (max-width: 768px) {
+      .container { padding: 0 10px; margin: 10px auto; }
+
+      /* 1. Compact horizontal scrollable navbar */
+      .navbar { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      .navbar button { white-space: nowrap; padding: 12px 14px; font-size: 13px; flex-shrink: 0; }
+
+      /* 2. Header & Search Bar */
+      .dashboard-header { padding: 12px; margin-bottom: 12px; }
+      .dashboard-header h2 { font-size: 18px; letter-spacing: 1px; }
+      .search-container { padding: 12px; margin-bottom: 15px; }
+      .search-row { flex-direction: column; align-items: stretch; gap: 10px; }
+      .search-input { min-width: 100%; box-sizing: border-box; font-size: 15px; }
+      .filter-btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .filter-btn { padding: 10px 6px; font-size: 12px; text-align: center; }
+
+      /* 3. KPI Cards -> 2x2 Grid */
+      .kpi-row { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 15px; }
+      .kpi-card { padding: 10px; }
+      .kpi-card h4 { font-size: 12px; margin-bottom: 8px; }
+      .donut-chart { width: 92px; height: 92px; }
+      .donut-inner { width: 68px; height: 68px; font-size: 15px; }
+
+      /* 4. Kanban Board -> 1 Column Stack, OVER TARGET DATE auto-sorted to TOP */
+      .board-row { grid-template-columns: 1fr; gap: 14px; }
+      .board-column { height: auto; max-height: 360px; }
+      .board-row .board-column:nth-child(4) { order: -1; }
+
+      /* 5. Master Data & Station Cards -> Full Width */
+      .grid { grid-template-columns: 1fr; }
+      .card { padding: 14px; }
+      .mode-btn { padding: 14px 8px; font-size: 15px; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- TOP NAVIGATION BAR -->
+  <div class="navbar">
+    <button class="tab-btn active" onclick="openPage('page-dashboard', this)">1. Live Shopfloor Dashboard</button>
+    <button class="tab-btn" id="tab-shearing" onclick="openPage('page-shearing', this)">2. Shearing Station</button>
+    <button class="tab-btn" id="tab-forming" onclick="openPage('page-forming', this)">3. Forming Station</button>
+    <button class="tab-btn" id="tab-dipping" onclick="openPage('page-dipping', this)">4. Dipping Station</button>
+  </div>
+
+  <div class="container">
+
+    <!-- ==========================================
+         PAGE 1: LIVE DASHBOARD (NO FG MONITOR)
+         ========================================== -->
+    <div id="page-dashboard" class="page active">
+      <div class="dashboard-header">
+        <h2>CLIP PRODUCTION JOB TRACKING</h2>
+        <p>APM COIL SPRINGS SDN BHD</p>
+      </div>
+
+      <!-- Search Box & Status Filter Buttons -->
+      <div class="search-container">
+        <div class="search-row">
+          <input type="text" id="dashboardSearch" class="search-input" placeholder="🔍 Type Job No or Part No to find live floor location..." oninput="handleSearchFilter()">
+          <div class="filter-btn-group">
+            <button id="btnFilterRun" class="filter-btn" onclick="setDashboardFilter('RUNNING')">🟡 Filter Running Job</button>
+            <button id="btnFilterComp" class="filter-btn" onclick="setDashboardFilter('COMPLETE')">🟢 Filter Complete Job</button>
+            <button id="btnFilterAll" class="filter-btn active-all" onclick="setDashboardFilter('ALL')">🔄 Reset Filter (All)</button>
+            <button id="btnMasterData" class="filter-btn" onclick="openPage('page-master')">⚙️ Master Data Setup</button>
+            <button id="btnClipOutput" class="filter-btn" onclick="openPage('page-clip-output')">📊 FG Clip Output</button>
+          </div>
+        </div>
+        <div id="locationResult" class="location-result"></div>
+      </div>
+
+      <!-- KPI Row with Donut Charts (NO Daily FG Monitor) -->
+      <div class="kpi-row">
+        <!-- Shearing Card -->
+        <div class="kpi-card clickable" role="button" tabindex="0" title="Open Shearing Station" onclick="openStation('shearing')" onkeydown="if (event.key === 'Enter') { event.preventDefault(); openStation('shearing'); }">
+          <h4>Shearing Complete</h4>
+          <div class="donut-chart" id="chart-shearing">
+            <div class="donut-inner" id="kpi-shearing-pct">0.0%</div>
+          </div>
+          <div class="kpi-sub" id="kpi-shearing-count">0 of 0 Planned Jobs</div>
+        </div>
+
+        <!-- Forming Card -->
+        <div class="kpi-card clickable" role="button" tabindex="0" title="Open Forming Station" onclick="openStation('forming')" onkeydown="if (event.key === 'Enter') { event.preventDefault(); openStation('forming'); }">
+          <h4>Forming Complete</h4>
+          <div class="donut-chart" id="chart-forming">
+            <div class="donut-inner" id="kpi-forming-pct">0.0%</div>
+          </div>
+          <div class="kpi-sub" id="kpi-forming-count">0 of 0 Planned Jobs</div>
+        </div>
+
+        <!-- Dipping Card -->
+        <div class="kpi-card clickable" role="button" tabindex="0" title="Open Dipping Station" onclick="openStation('dipping')" onkeydown="if (event.key === 'Enter') { event.preventDefault(); openStation('dipping'); }">
+          <h4>Dipping Complete</h4>
+          <div class="donut-chart" id="chart-dipping">
+            <div class="donut-inner" id="kpi-dipping-pct">0.0%</div>
+          </div>
+          <div class="kpi-sub" id="kpi-dipping-count">0 of 0 Planned Jobs</div>
+        </div>
+
+        <!-- Over Due Date Card -->
+        <div class="kpi-card overdue-kpi">
+          <h4>Over Due Date</h4>
+          <div class="donut-chart" id="chart-overdue">
+            <div class="donut-inner" id="kpi-overdue-pct">0.0%</div>
+          </div>
+          <div class="kpi-sub" id="kpi-overdue-count">0 Overdue Jobs</div>
+        </div>
+      </div>
+
+      <!-- Four Column Board -->
+      <div class="board-row">
+        <div class="board-column">
+          <div class="board-col-header shearing">SHEARING (Recent 20)</div>
+          <div class="board-list" id="list-shearing"></div>
+        </div>
+        <div class="board-column">
+          <div class="board-col-header forming">FORMING (Recent 20)</div>
+          <div class="board-list" id="list-forming"></div>
+        </div>
+        <div class="board-column">
+          <div class="board-col-header dipping">DIPPING (Recent 20)</div>
+          <div class="board-list" id="list-dipping"></div>
+        </div>
+        <div class="board-column">
+          <div class="board-col-header overdue">OVER TARGET DATE</div>
+          <div class="board-list" id="list-overdue"></div>
+        </div>
+      </div>
+
+      <!-- Dashboard Utilities (CSV Exports) -->
+      <div style="display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap;">
+        <button class="action-btn btn-success" style="width:auto;" onclick="exportToCSV('job_status')">📥 Export Active Jobs (CSV)</button>
+        <button class="action-btn btn-primary" style="width:auto;" onclick="exportToCSV('job_history')">📥 Export Audit Log (CSV)</button>
+        <button class="action-btn btn-warning" style="width:auto;" onclick="exportToCSV('master_data')">📥 Export Master Data (CSV)</button>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         PAGE 2: MASTER DATA SETUP
+         ========================================== -->
+    <div id="page-master" class="page">
+      <h2>Master Schedule Data Management</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Paste from Excel</h3>
+          <p style="font-size: 13px; color: #aaa;">Copy columns from Excel: <b>Job No | Part No | Process | Target Date | Quantity</b> and paste here.</p>
+          <textarea id="excelPasteBox" placeholder="26KLS1188&#9;CP47057&#9;SHEARING&#9;2026-12-20&#9;432"></textarea>
+          <button class="action-btn btn-success" onclick="importMasterData()">Save to Cloud & Initialize Shearing</button>
+          <button class="action-btn btn-danger" onclick="clearAllDatabases()">Reset / Delete All Database Records</button>
+        </div>
+        <div class="card">
+          <h3>Master Database Summary</h3>
+          <p>Total Registered Jobs: <strong id="masterCount" style="color: #00c0ff; font-size: 18px;">0</strong></p>
+          <div style="max-height: 250px; overflow-y: auto;">
+            <table class="station-table-mini" id="masterTable">
+              <thead>
+                <tr><th>Job No</th><th>Part No</th><th>Stage</th><th>Target Date</th><th>Qty</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin-top: 25px; color: #ffc107;">WIP Key-In (Previous Month / No Job No)</h3>
+      <div class="grid">
+        <div class="card">
+          <h3>Paste WIP from Excel</h3>
+          <p style="font-size: 13px; color: #aaa;">Copy 4 columns: <b>Part No | Process | Target Date | Quantity</b> (or 5 columns with <b>Job No</b> first for previous-month jobs).</p>
+          <textarea id="wipPasteBox" placeholder="CP47057&#9;FORMING&#9;2026-12-20&#9;432"></textarea>
+          <button class="action-btn btn-warning" onclick="importWipData()">Save WIP to Cloud</button>
+          <button class="action-btn btn-danger" onclick="clearWipDatabase()">Reset / Delete All WIP Records</button>
+        </div>
+        <div class="card">
+          <h3>WIP Database Summary</h3>
+          <p>Total WIP Records: <strong id="wipCount" style="color: #ffc107; font-size: 18px;">0</strong></p>
+          <div style="max-height: 250px; overflow-y: auto;">
+            <table class="station-table-mini" id="wipTable">
+              <thead>
+                <tr><th>Job No</th><th>Part No</th><th>Stage</th><th>Target Date</th><th>Qty</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin-top: 25px; color: #00c0ff;">Bulk Process Recovery (Restore Start / Complete)</h3>
+      <div class="card" style="margin-top: 10px;">
+        <p style="font-size: 13px; color: #aaa; margin-top: 0;">Use this if shopfloor data was corrupted or deleted. Paste 9-character Job Numbers (one per line or from Excel), choose the process and status, and restore to Cloud.</p>
+        <div class="grid" style="margin-bottom: 10px;">
+          <div>
+            <label for="recoveryProcess">Process</label>
+            <select id="recoveryProcess" style="margin-bottom: 0;">
+              <option value="SHEARING">SHEARING</option>
+              <option value="FORMING">FORMING</option>
+              <option value="DIPPING">DIPPING</option>
+            </select>
+          </div>
+          <div>
+            <label for="recoveryAction">Status / Action</label>
+            <select id="recoveryAction" style="margin-bottom: 0;">
+              <option value="START">START (RUNNING)</option>
+              <option value="COMPLETE">COMPLETE</option>
+            </select>
+          </div>
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; font-weight:normal; font-size:13px; color:#ccc; margin-bottom:10px; cursor:pointer;">
+          <input type="checkbox" id="recoveryBackflush" checked style="width:auto; margin:0;">
+          Also mark upstream stages COMPLETE (back-flush)
+        </label>
+        <textarea id="recoveryPasteBox" placeholder="26KLS1188&#10;26KLS1189&#10;26KLS1190"></textarea>
+        <button class="action-btn btn-primary" onclick="bulkRestoreProcessStatus()">Bulk Restore Process Status to Cloud</button>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         PAGE 3: SHEARING STATION (COMPLETE ONLY MODE)
+         ========================================== -->
+    <div id="page-shearing" class="page">
+      <h2>Station 1: SHEARING Station</h2>
+      <div class="card" style="max-width: 650px; margin: 0 auto;">
+        <form onsubmit="handleShearingScan(event)">
+          <div class="mode-btn-group" style="grid-template-columns: 1fr;">
+            <div class="mode-btn complete-btn active" style="cursor: default;">
+              ✓ MODE LOCKED: COMPLETE SHEARING
+            </div>
+          </div>
+
+          <button type="button" class="btn-cam" onclick="openCameraScanner('SHEARING')">
+            📷 Scan Barcode with Phone Camera
+          </button>
+
+          <label>Scan Job Number (9 Characters)</label>
+          <input type="text" id="input_SHEARING" maxlength="9" placeholder="Scan barcode here..." oninput="previewMasterLookup('SHEARING')" required autocomplete="off">
+
+          <div id="preview_SHEARING" class="preview-box">
+            <p><strong>Status:</strong> Waiting for barcode...</p>
+          </div>
+
+          <button type="submit" class="action-btn btn-primary">Submit Shearing COMPLETE</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         PAGE 4: FORMING STATION (STICKY BUTTONS)
+         ========================================== -->
+    <div id="page-forming" class="page">
+      <h2>Station 2: FORMING Station</h2>
+      <div class="card" style="max-width: 650px; margin: 0 auto;">
+        <form onsubmit="handleStationScan(event, 'FORMING')">
+          <label>Click Mode Once Before Scanning (Stays Locked):</label>
+          <div class="mode-btn-group">
+            <button type="button" id="btn_START_FORMING" class="mode-btn start-btn active" onclick="setStationMode('FORMING', 'START')">
+              ▶ START (RUNNING)
+            </button>
+            <button type="button" id="btn_COMPLETE_FORMING" class="mode-btn complete-btn" onclick="setStationMode('FORMING', 'COMPLETE')">
+              ✓ COMPLETE
+            </button>
+          </div>
+
+          <button type="button" class="btn-cam" onclick="openCameraScanner('FORMING')">
+            📷 Scan Barcode with Phone Camera
+          </button>
+
+          <label>Scan Job Number (9 Characters)</label>
+          <input type="text" id="input_FORMING" maxlength="9" placeholder="Scan barcode here..." oninput="previewMasterLookup('FORMING')" required autocomplete="off">
+
+          <div id="preview_FORMING" class="preview-box">
+            <p><strong>Status:</strong> Waiting for barcode...</p>
+          </div>
+
+          <button type="submit" class="action-btn btn-success" id="submit_FORMING">Record Forming (START)</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         PAGE 5: DIPPING STATION (STICKY BUTTONS)
+         ========================================== -->
+    <div id="page-dipping" class="page">
+      <h2>Station 3: DIPPING Station</h2>
+      <div class="card" style="max-width: 650px; margin: 0 auto;">
+        <form onsubmit="handleStationScan(event, 'DIPPING')">
+          <label>Click Mode Once Before Scanning (Stays Locked):</label>
+          <div class="mode-btn-group">
+            <button type="button" id="btn_START_DIPPING" class="mode-btn start-btn active" onclick="setStationMode('DIPPING', 'START')">
+              ▶ START (RUNNING)
+            </button>
+            <button type="button" id="btn_COMPLETE_DIPPING" class="mode-btn complete-btn" onclick="setStationMode('DIPPING', 'COMPLETE')">
+              ✓ COMPLETE
+            </button>
+          </div>
+
+          <button type="button" class="btn-cam" onclick="openCameraScanner('DIPPING')">
+            📷 Scan Barcode with Phone Camera
+          </button>
+
+          <label>Scan Job Number (9 Characters)</label>
+          <input type="text" id="input_DIPPING" maxlength="9" placeholder="Scan barcode here..." oninput="previewMasterLookup('DIPPING')" required autocomplete="off">
+
+          <div id="preview_DIPPING" class="preview-box">
+            <p><strong>Status:</strong> Waiting for barcode...</p>
+          </div>
+
+          <button type="submit" class="action-btn btn-success" id="submit_DIPPING">Record Dipping (START)</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         PAGE 6: CLIP OUTPUT MONITOR
+         ========================================== -->
+    <div id="page-clip-output" class="page">
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; margin-bottom:15px;">
+        <div>
+          <h2 style="margin-bottom:4px;">Clip Output Monitoring Report</h2>
+          <p style="margin:0;">APM COIL SPRINGS SDN BHD | Daily Target: <strong>2,000 pcs / Working Day (Mon–Sat)</strong></p>
+        </div>
+        <div style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap;">
+          <div>
+            <label for="clipMonthPicker" style="font-size:12px; margin-bottom:4px;">Select Month</label>
+            <input type="month" id="clipMonthPicker" value="2026-12" onchange="renderClipOutputPage()" style="width:auto; padding:8px 12px; font-size:14px; margin-bottom:0; background:#2a2a2a; color:#fff; border:1px solid #444; border-radius:4px;">
+          </div>
+          <button type="button" class="action-btn btn-primary" style="width:auto; padding:9px 14px; margin-bottom:0; font-size:14px;" onclick="refreshPublicHolidays()">🔄 Refresh Holidays</button>
+        </div>
+      </div>
+
+      <!-- Custom / Replacement Holiday Control -->
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#1a1a1a; border:1px solid #333; padding:10px 14px; border-radius:6px; margin-bottom:20px;">
+        <span style="font-size:13px; color:#ccc; font-weight:bold;">Add / Override Holiday:</span>
+        <input type="date" id="customHolidayDate" style="width:auto; padding:6px 10px; font-size:13px; margin-bottom:0; background:#2a2a2a; color:#fff; border:1px solid #444; border-radius:4px;">
+        <input type="text" id="customHolidayName" placeholder="Holiday name (e.g. Replacement PH)" style="width:230px; padding:6px 10px; font-size:13px; margin-bottom:0;">
+        <button type="button" class="action-btn btn-success" style="width:auto; padding:7px 14px; margin-bottom:0; font-size:13px;" onclick="addCustomHoliday()">+ Save PH</button>
+      </div>
+
+      <!-- Summary Stats -->
+      <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 25px;">
+        <div style="background: #000; padding: 15px; border-radius: 6px; text-align: center;">
+          <div id="clip-summary-actual" style="font-size: 24px; font-weight: bold; color: #00c0ff;">0</div>
+          <div style="font-size: 12px; color: #aaa;">Total FG Quantity</div>
+        </div>
+        <div style="background: #000; padding: 15px; border-radius: 6px; text-align: center;">
+          <div id="clip-summary-target" style="font-size: 24px; font-weight: bold; color: #6c757d;">0</div>
+          <div id="clip-summary-target-sub" style="font-size: 12px; color: #aaa;">Monthly Target (2,000/weekday)</div>
+        </div>
+        <div style="background: #000; padding: 15px; border-radius: 6px; text-align: center;">
+          <div id="clip-summary-pct" style="font-size: 24px; font-weight: bold; color: #28a745;">0%</div>
+          <div style="font-size: 12px; color: #aaa;">Target Achievement</div>
+        </div>
+        <div style="background: #000; padding: 15px; border-radius: 6px; text-align: center;">
+          <div id="clip-summary-variance" style="font-size: 24px; font-weight: bold; color: #ffc107;">0</div>
+          <div style="font-size: 12px; color: #aaa;">Monthly Variance</div>
+        </div>
+      </div>
+
+      <!-- Weekday Variance Breakdown Tables (Separated by Week) -->
+      <div class="clip-output-section">
+        <h3>Working Day Variance Breakdown (Mon–Sat, 2,000 pcs / Day Target)</h3>
+        <div id="clip-weeks-container"></div>
+      </div>
+
+      <!-- Daily Schedule Detail (Hidden) -->
+      <div id="clip-daily-schedule-section" class="clip-output-section" style="margin-top: 30px; display: none;">
+        <h3>Daily Quantity Tracking (Recorded Entries)</h3>
+        <p style="font-size: 13px; color: #888; margin-bottom: 15px;">
+          <span id="clip-tracked-days-count">0</span> days recorded
+        </p>
+        <div class="schedule-grid" id="clip-daily-schedule-grid">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Charts (Hidden) -->
+      <div id="clip-charts-section" style="display: none; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 30px;">
+        <div>
+          <h4>Weekly Output Bar Chart (Target vs Actual)</h4>
+          <canvas id="clip-weekly-chart" width="400" height="250"></canvas>
+        </div>
+        <div>
+          <h4>Daily Cumulative Progress</h4>
+          <canvas id="clip-daily-chart" width="400" height="250"></canvas>
+        </div>
+      </div>
+
+      <!-- Export & Print -->
+      <div style="margin-top: 30px; padding: 15px; background: #000; border-radius: 6px;">
+        <button class="action-btn btn-secondary" onclick="window.print()">🖨️ Print Report</button>
+        <button class="action-btn btn-warning" onclick="exportClipDataCSV()">📥 Export Weekday Variance (CSV)</button>
+        <span style="margin-left: 15px; font-size: 12px; color: #666;">
+          Data from: 4. Clip Output.xlsx - DEC CLIP WEEKLY.pdf
+        </span>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         SYSTEM CONSOLE
+         ========================================== -->
+    <div id="sysLog" class="log-box">System Sync Engine Initializing...<br></div>
+
+  </div>
+
+  <!-- SHARED MOBILE CAMERA BARCODE SCANNER MODAL -->
+  <div id="camModal" class="cam-modal">
+    <h3 id="camTitle" style="color:#00c0ff; margin-bottom:8px; text-align:center;">Continuous Camera Scanner</h3>
+    <div id="camStatus" style="max-width:420px; width:100%; text-align:center; padding:8px 12px; margin-bottom:10px; border-radius:6px; background:#1a1a1a; border:1px solid #333; font-size:14px; color:#ccc;">
+      Point camera at barcodes — auto-submits each scan
+    </div>
+    <div id="qr-reader"></div>
+    <button type="button" class="action-btn btn-danger" style="max-width:420px; margin-top:15px;" onclick="closeCameraScanner()">
+      ✖ Done / Close Camera
+    </button>
+  </div>
+
+  <script>
+    // ===== CORE DATA FROM PDF REFERENCE =====
+    const scheduleData = [
+      { date: '25/11', quantity: 7046 },
+      { date: '26/11', quantity: 9820 },
+      { date: '28/11', quantity: 4127 },
+      { date: '30/11', quantity: 3400 },
+      { date: '01/12', quantity: 2022 },
+      { date: '02/12', quantity: 1468 },
+      { date: '03/12', quantity: 3977 },
+      { date: '04/12', quantity: 1600 },
+      { date: '08/12', quantity: 7781 },
+      { date: '09/12', quantity: 6220 },
+      { date: '14/12', quantity: 2230 }
+    ];
+
+    const DAILY_FG_TARGET = 2000;
+    const HOLIDAY_STORAGE_KEY = "clip_public_holidays_v1";
+    const TARGET_OVERRIDE_STORAGE_KEY = "clip_daily_target_overrides_v1";
+    let supabaseOverridesReady = true;
+
+    function loadDailyTargetOverrides() {
+      try {
+        return JSON.parse(localStorage.getItem(TARGET_OVERRIDE_STORAGE_KEY) || "{}");
+      } catch {
+        return {};
+      }
+    }
+    let dailyTargetOverrides = loadDailyTargetOverrides();
+
+    function saveDailyTargetOverridesLocal() {
+      try {
+        localStorage.setItem(TARGET_OVERRIDE_STORAGE_KEY, JSON.stringify(dailyTargetOverrides));
+      } catch (e) {
+        console.warn("localStorage override save failed:", e);
+      }
+    }
+    const DEFAULT_2026_SELANGOR_HOLIDAYS = {
+      "2026-01-01": "New Year's Day",
+      "2026-02-01": "Thaipusam",
+      "2026-02-02": "Thaipusam Replacement",
+      "2026-02-17": "Chinese New Year",
+      "2026-02-18": "Chinese New Year (2nd Day)",
+      "2026-03-07": "Nuzul Al-Quran",
+      "2026-03-21": "Hari Raya Aidilfitri",
+      "2026-03-22": "Hari Raya Aidilfitri (2nd Day)",
+      "2026-03-23": "Hari Raya Aidilfitri Replacement",
+      "2026-05-01": "Labour Day",
+      "2026-05-27": "Hari Raya Haji",
+      "2026-05-31": "Wesak Day",
+      "2026-06-01": "Wesak Day / Agong's Birthday",
+      "2026-06-17": "Awal Muharram",
+      "2026-08-25": "Maulidur Rasul",
+      "2026-08-31": "National Day",
+      "2026-09-16": "Malaysia Day",
+      "2026-10-25": "Sultan of Selangor Silver Jubilee",
+      "2026-10-26": "Sultan of Selangor Silver Jubilee",
+      "2026-11-08": "Deepavali",
+      "2026-11-09": "Deepavali Replacement",
+      "2026-12-11": "Sultan of Selangor's Birthday",
+      "2026-12-25": "Christmas Day"
+    };
+
+    function loadCachedHolidays() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(HOLIDAY_STORAGE_KEY) || "{}");
+        return { ...DEFAULT_2026_SELANGOR_HOLIDAYS, ...saved };
+      } catch {
+        return { ...DEFAULT_2026_SELANGOR_HOLIDAYS };
+      }
+    }
+
+    let holidaysMap = loadCachedHolidays();
+
+    function saveHolidaysLocal() {
+      try {
+        localStorage.setItem(HOLIDAY_STORAGE_KEY, JSON.stringify(holidaysMap));
+      } catch (e) {
+        console.warn("localStorage holiday save failed:", e);
+      }
+    }
+
+    // ===== SUPABASE CONFIGURATION =====
+    const SUPABASE_URL = "https://qiayobxozpairewnbslh.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_ITZyE2x4QH2-fZWsAmc69Q_ZN4SeNxw";
+
+    let supabaseClient = null;
+    try {
+      if (window.supabase) {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      }
+    } catch (err) {
+      console.error("Supabase Client Init Error:", err);
+    }
+
+    // Sticky Selection States
+    const stationMode = { FORMING: "START", DIPPING: "START" };
+    let currentDashboardFilter = "ALL";
+    let masterRecordsList = [];
+    let wipRecordsList = [];
+    let allActiveStatusesCache = [];
+    let refreshRequestId = 0;
+
+    function log(message, isError = false) {
+      const box = document.getElementById("sysLog");
+      if (!box) return;
+      const time = new Date().toLocaleTimeString();
+      const line = document.createElement("div");
+      if (isError) line.style.color = "#ff3333";
+      line.innerHTML = `[${escapeHtml(time)}] ${message}`;
+      box.appendChild(line);
+      while (box.children.length > 100) {
+        box.removeChild(box.firstChild);
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function parseLocalDate(dateStr) {
+      if (!dateStr) return null;
+      const s = String(dateStr).trim();
+      const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+      if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+      const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s);
+      if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+      const parsed = new Date(s);
+      if (isNaN(parsed.getTime())) return null;
+      parsed.setHours(0, 0, 0, 0);
+      return parsed;
+    }
+
+    async function fetchAllRows(tableName) {
+      const pageSize = 1000;
+      let allRows = [];
+      let from = 0;
+      while (true) {
+        const { data, error } = await supabaseClient
+          .from(tableName)
+          .select('*')
+          .range(from, from + pageSize - 1);
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        allRows = allRows.concat(data);
+        if (data.length < pageSize) break;
+        from += pageSize;
+      }
+      return allRows;
+    }
+
+    // ===== INITIALIZE =====
+    async function init() {
+      try {
+        if (!supabaseClient) {
+          throw new Error("Supabase library failed to load. Check internet connection.");
+        }
+        log("Connecting to Supabase Cloud Database...");
+        await fetchMasterData();
+        await fetchWipData();
+        await fetchPublicHolidaysFromSupabase();
+        await fetchDailyTargetOverridesFromSupabase();
+        await refreshAllViews();
+        log("✅ Real-Time Cloud Sync Connected Successfully.");
+
+        // Subscribe to Real-Time database changes
+        supabaseClient
+          .channel('schema-db-changes')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'job_status' }, () => {
+            log("🔄 Real-Time Sync: Shopfloor status updated.");
+            refreshAllViews();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'master_data' }, () => {
+            log("🔄 Real-Time Sync: Master schedule updated.");
+            fetchMasterData().then(() => refreshAllViews());
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'wip_data' }, () => {
+            log("🔄 Real-Time Sync: WIP data updated.");
+            fetchWipData();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'public_holidays' }, () => {
+            fetchPublicHolidaysFromSupabase().then(() => {
+              if (document.getElementById("page-clip-output").classList.contains("active")) {
+                renderClipOutputPage();
+              }
+            });
+          })
+          .subscribe();
+
+      } catch (error) {
+        log(`❌ Sync Error: ${escapeHtml(error.message)}`, true);
+        console.error("Init Error:", error);
+      }
+    }
+
+    // ===== TAB CONTROL NAVIGATION & STICKY BUTTONS =====
+    function openPage(pageId, btnElement) {
+      closeCameraScanner();
+      document.querySelectorAll('.page').forEach(p => {
+        p.classList.remove('active');
+        p.style.display = '';
+      });
+      const targetPage = document.getElementById(pageId);
+      if (targetPage) targetPage.classList.add('active');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btnElement) btnElement.classList.add('active');
+      window.scrollTo(0, 0);
+
+      if (pageId === 'page-shearing') document.getElementById('input_SHEARING').focus();
+      if (pageId === 'page-forming') document.getElementById('input_FORMING').focus();
+      if (pageId === 'page-dipping') document.getElementById('input_DIPPING').focus();
+
+      if (pageId === 'page-dashboard' || pageId === 'page-master') {
+        refreshAllViews();
+      }
+      if (pageId === 'page-master') {
+        fetchWipData();
+      }
+      if (pageId === 'page-clip-output') {
+        renderClipOutputPage();
+      }
+    }
+
+    function openStation(station) {
+      openPage(`page-${station}`, document.getElementById(`tab-${station}`));
+    }
+
+    function setStationMode(process, mode) {
+      stationMode[process] = mode;
+      const startBtn = document.getElementById(`btn_START_${process}`);
+      const compBtn = document.getElementById(`btn_COMPLETE_${process}`);
+      const submitBtn = document.getElementById(`submit_${process}`);
+
+      if (mode === "START") {
+        startBtn.classList.add("active");
+        compBtn.classList.remove("active");
+        submitBtn.style.backgroundColor = "#28a745";
+        submitBtn.innerText = `Record ${process} (START)`;
+      } else {
+        compBtn.classList.add("active");
+        startBtn.classList.remove("active");
+        submitBtn.style.backgroundColor = "#007bff";
+        submitBtn.innerText = `Record ${process} (COMPLETE)`;
+      }
+      document.getElementById(`input_${process}`).focus();
+    }
+
+    function setDashboardFilter(filterType) {
+      currentDashboardFilter = filterType;
+      document.getElementById("btnFilterRun").className = "filter-btn" + (filterType === "RUNNING" ? " active-running" : "");
+      document.getElementById("btnFilterComp").className = "filter-btn" + (filterType === "COMPLETE" ? " active-complete" : "");
+      document.getElementById("btnFilterAll").className = "filter-btn" + (filterType === "ALL" ? " active-all" : "");
+      refreshAllViews();
+    }
+
+    function updateDonutChart(elementId, percentage, colorHex) {
+      const deg = (Math.min(Math.max(parseFloat(percentage), 0), 100) / 100) * 360;
+      const chartEl = document.getElementById(elementId);
+      if (chartEl) {
+        chartEl.style.background = `conic-gradient(${colorHex} ${deg}deg, #222 ${deg}deg)`;
+      }
+    }
+
+    // ===== 3. MASTER DATA COPY-PASTE ENGINE (CLOUD) =====
+    async function fetchMasterData() {
+      const data = await fetchAllRows('master_data');
+      masterRecordsList = data || [];
+
+      const masterTbody = document.querySelector("#masterTable tbody");
+      masterTbody.innerHTML = "";
+      masterRecordsList.slice(0, 50).forEach(v => {
+        masterTbody.innerHTML += `<tr><td>${escapeHtml(v.job_no)}</td><td>${escapeHtml(v.part_no)}</td><td>${escapeHtml(v.master_process)}</td><td>${escapeHtml(v.target_date)}</td><td>${escapeHtml(v.quantity)}</td></tr>`;
+      });
+      document.getElementById("masterCount").innerText = masterRecordsList.length;
+    }
+
+    // ===== 3B. WIP KEY-IN ENGINE (PREVIOUS MONTH / NO JOB NO) =====
+    const WIP_STORAGE_KEY = "clip_wip_data_v1";
+    let supabaseWipReady = true;
+
+    function renderWipTable() {
+      const wipTbody = document.querySelector("#wipTable tbody");
+      const wipCountEl = document.getElementById("wipCount");
+      if (!wipTbody || !wipCountEl) return;
+
+      wipTbody.innerHTML = "";
+      wipRecordsList.slice(0, 100).forEach(v => {
+        const jobLabel = v.job_no ? escapeHtml(v.job_no) : `<span style="color:#ffc107;">(No Job No)</span>`;
+        wipTbody.innerHTML += `<tr><td>${jobLabel}</td><td>${escapeHtml(v.part_no)}</td><td>${escapeHtml(v.process)}</td><td>${escapeHtml(v.target_date)}</td><td>${escapeHtml(v.quantity)}</td></tr>`;
+      });
+      wipCountEl.innerText = wipRecordsList.length;
+    }
+
+    async function fetchWipData() {
+      if (supabaseClient && supabaseWipReady) {
+        try {
+          const data = await fetchAllRows('wip_data');
+          wipRecordsList = data || [];
+          localStorage.setItem(WIP_STORAGE_KEY, JSON.stringify(wipRecordsList));
+          renderWipTable();
+          return;
+        } catch (err) {
+          supabaseWipReady = false;
+          log(`ℹ️ Using local WIP cache (create Supabase table 'wip_data' for multi-PC sync).`);
+        }
+      }
+      try {
+        wipRecordsList = JSON.parse(localStorage.getItem(WIP_STORAGE_KEY) || "[]");
+      } catch {
+        wipRecordsList = [];
+      }
+      renderWipTable();
+    }
+
+    async function importWipData() {
+      const rawText = document.getElementById("wipPasteBox").value.trim();
+      if (!rawText) { alert("Please paste WIP data from Excel first!"); return; }
+
+      const lines = rawText.split(/\r?\n/);
+      const wipMap = new Map();
+      const timestamp = new Date().toISOString();
+
+      lines.forEach(line => {
+        if (!line.trim()) return;
+        const cols = line.includes("\t") ? line.split("\t") : line.split(",");
+        if (cols.length < 4) return;
+
+        const firstCol = cols[0].trim().toUpperCase();
+        if (firstCol === "JOB NO" || firstCol === "JOB_NO" || firstCol === "PART NO" || firstCol === "PART_NO") return;
+
+        let jobNo = "", partNo = "", proc = "", targetDate = "", quantity = 0;
+        if (cols.length >= 5) {
+          jobNo = firstCol;
+          partNo = cols[1].trim().toUpperCase();
+          proc = cols[2].trim().toUpperCase();
+          targetDate = cols[3].trim();
+          quantity = parseInt(cols[4].trim()) || 0;
+        } else {
+          partNo = firstCol;
+          proc = cols[1].trim().toUpperCase();
+          targetDate = cols[2].trim();
+          quantity = parseInt(cols[3].trim()) || 0;
+        }
+
+        if (!partNo) return;
+        const wipId = `${jobNo || "NOJOB"}_${partNo}_${proc}_${targetDate}`;
+        wipMap.set(wipId, {
+          wip_id: wipId,
+          job_no: jobNo,
+          part_no: partNo,
+          process: proc,
+          target_date: targetDate,
+          quantity: quantity,
+          updated_at: timestamp
+        });
+      });
+
+      const wipRows = Array.from(wipMap.values());
+      if (wipRows.length === 0) {
+        alert("No valid WIP rows found! Expected 4 columns (Part No | Process | Target Date | Qty) or 5 columns (with Job No first).");
+        return;
+      }
+
+      if (supabaseClient) {
+        const { error } = await supabaseClient.from('wip_data').upsert(wipRows);
+        if (error) {
+          log(`⚠️ Saved ${wipRows.length} WIP rows locally (Supabase: ${escapeHtml(error.message)})`);
+          const merged = new Map(wipRecordsList.map(r => [r.wip_id, r]));
+          wipRows.forEach(r => merged.set(r.wip_id, r));
+          wipRecordsList = Array.from(merged.values());
+          localStorage.setItem(WIP_STORAGE_KEY, JSON.stringify(wipRecordsList));
+          renderWipTable();
+        } else {
+          log(`✅ Saved ${wipRows.length} WIP records to Cloud.`);
+          await fetchWipData();
+        }
+      }
+
+      document.getElementById("wipPasteBox").value = "";
+      alert(`Successfully saved ${wipRows.length} WIP records!`);
+    }
+
+    async function clearWipDatabase() {
+      const confirmation = prompt("Type DELETE WIP to clear all WIP records:");
+      if (confirmation !== "DELETE WIP") return;
+
+      if (supabaseClient) {
+        const { error } = await supabaseClient.from('wip_data').delete().neq('wip_id', '_');
+        if (error) {
+          log(`⚠️ Supabase WIP clear fallback (${escapeHtml(error.message)})`);
+        }
+      }
+      wipRecordsList = [];
+      localStorage.removeItem(WIP_STORAGE_KEY);
+      renderWipTable();
+      log("✅ All WIP records cleared.");
+      alert("All WIP records cleared.");
+    }
+
+    async function bulkRestoreProcessStatus() {
+      const process = document.getElementById("recoveryProcess").value;
+      const action = document.getElementById("recoveryAction").value;
+      const backflush = document.getElementById("recoveryBackflush").checked;
+      const rawText = document.getElementById("recoveryPasteBox").value.trim();
+
+      if (!rawText) {
+        alert("Please paste at least one 9-character Job Number!");
+        return;
+      }
+
+      const tokens = rawText.split(/[\r\n,\t\s]+/).map(t => t.trim().toUpperCase()).filter(Boolean);
+      const uniqueJobs = [...new Set(tokens)].filter(j => j !== "JOB" && j !== "NO" && j !== "JOB_NO" && j.length === 9);
+
+      if (uniqueJobs.length === 0) {
+        alert("No valid 9-character Job Numbers found!");
+        return;
+      }
+
+      const statusVal = (action === "START") ? "RUNNING" : "COMPLETE";
+      const timestamp = new Date().toISOString();
+      const statusUpdates = [];
+      const historyInserts = [];
+      const missingJobs = [];
+
+      uniqueJobs.forEach(jobNo => {
+        const master = masterRecordsList.find(m => m.job_no === jobNo);
+        if (!master) {
+          missingJobs.push(jobNo);
+          return;
+        }
+
+        statusUpdates.push({
+          jn_process: `${jobNo}_${process}`,
+          job_no: jobNo,
+          part_no: master.part_no,
+          process: process,
+          status: statusVal,
+          quantity: master.quantity,
+          target_date: master.target_date,
+          last_update: timestamp
+        });
+        historyInserts.push({
+          job_no: jobNo,
+          part_no: master.part_no,
+          process: process,
+          action: action,
+          quantity: master.quantity,
+          target_date: master.target_date,
+          timestamp: timestamp
+        });
+
+        if (backflush) {
+          if (process === "FORMING" || process === "DIPPING") {
+            statusUpdates.push({
+              jn_process: `${jobNo}_SHEARING`,
+              job_no: jobNo,
+              part_no: master.part_no,
+              process: "SHEARING",
+              status: "COMPLETE",
+              quantity: master.quantity,
+              target_date: master.target_date,
+              last_update: timestamp
+            });
+            historyInserts.push({
+              job_no: jobNo,
+              part_no: master.part_no,
+              process: "SHEARING",
+              action: "COMPLETE",
+              quantity: master.quantity,
+              target_date: master.target_date,
+              timestamp: timestamp
+            });
+          }
+          if (process === "DIPPING") {
+            statusUpdates.push({
+              jn_process: `${jobNo}_FORMING`,
+              job_no: jobNo,
+              part_no: master.part_no,
+              process: "FORMING",
+              status: "COMPLETE",
+              quantity: master.quantity,
+              target_date: master.target_date,
+              last_update: timestamp
+            });
+            historyInserts.push({
+              job_no: jobNo,
+              part_no: master.part_no,
+              process: "FORMING",
+              action: "COMPLETE",
+              quantity: master.quantity,
+              target_date: master.target_date,
+              timestamp: timestamp
+            });
+          }
+        }
+      });
+
+      if (statusUpdates.length === 0) {
+        alert(`None of the pasted Job Numbers were found in Master Data (${missingJobs.join(", ")}). Import Master Data first.`);
+        return;
+      }
+
+      const [res1, res2] = await Promise.all([
+        supabaseClient.from('job_history').insert(historyInserts),
+        supabaseClient.from('job_status').upsert(statusUpdates)
+      ]);
+
+      if (res1.error || res2.error) {
+        const errMsg = res1.error?.message || res2.error?.message;
+        log(`❌ Bulk Restore Error: ${escapeHtml(errMsg)}`, true);
+        alert("Bulk restore failed: " + errMsg);
+        return;
+      }
+
+      const restoredCount = uniqueJobs.length - missingJobs.length;
+      log(`✅ Bulk restored ${restoredCount} jobs as ${process} [${statusVal}].` + (missingJobs.length ? ` Skipped ${missingJobs.length} not in Master Data.` : ""));
+      document.getElementById("recoveryPasteBox").value = "";
+      await refreshAllViews();
+      alert(`Restored ${restoredCount} jobs as ${process} (${statusVal}).` + (missingJobs.length ? `\n\nSkipped (not in Master Data): ${missingJobs.join(", ")}` : ""));
+    }
+
+    async function importMasterData() {
+      const rawText = document.getElementById("excelPasteBox").value.trim();
+      if (!rawText) { alert("Please paste data from Excel first!"); return; }
+
+      const lines = rawText.split(/\r?\n/);
+      const masterMap = new Map();
+      const statusMap = new Map();
+      const historyRows = [];
+      const timestamp = new Date().toISOString();
+
+      lines.forEach(line => {
+        if (!line.trim()) return;
+        const cols = line.includes("\t") ? line.split("\t") : line.split(",");
+        if (cols.length < 5) return;
+
+        const jobNo = cols[0].trim().toUpperCase();
+        if (jobNo === "JOB NO" || jobNo === "JOB_NO" || jobNo.length !== 9) return;
+
+        const partNo = cols[1].trim().toUpperCase();
+        const masterProc = cols[2].trim().toUpperCase();
+        const targetDate = cols[3].trim();
+        const quantity = parseInt(cols[4].trim()) || 0;
+
+        masterMap.set(jobNo, {
+          job_no: jobNo, part_no: partNo, master_process: masterProc,
+          target_date: targetDate, quantity: quantity
+        });
+
+        statusMap.set(`${jobNo}_SHEARING`, {
+          jn_process: `${jobNo}_SHEARING`, job_no: jobNo, part_no: partNo,
+          process: "SHEARING", status: "RUNNING", quantity: quantity,
+          target_date: targetDate, last_update: timestamp
+        });
+
+        historyRows.push({
+          job_no: jobNo, part_no: partNo, process: "SHEARING", action: "START",
+          quantity: quantity, target_date: targetDate, timestamp: timestamp
+        });
+      });
+
+      const masterRows = Array.from(masterMap.values());
+      const statusRows = Array.from(statusMap.values());
+
+      if (masterRows.length === 0) {
+        alert("No valid 9-character Job Numbers found in your pasted text!");
+        return;
+      }
+
+      log(`Uploading ${masterRows.length} jobs to Cloud...`);
+      const res1 = await supabaseClient.from('master_data').upsert(masterRows);
+      const res2 = await supabaseClient.from('job_status').upsert(statusRows);
+      const res3 = await supabaseClient.from('job_history').insert(historyRows);
+
+      if (res1.error || res2.error || res3.error) {
+        const errMsg = res1.error?.message || res2.error?.message || res3.error?.message;
+        alert("Database Error: " + errMsg);
+        log(`<span style="color:#ff3333;">❌ Upload Error: ${errMsg}</span>`);
+        return;
+      }
+
+      log(`✅ Saved ${masterRows.length} jobs. All automatically set to RUNNING in Shearing.`);
+      document.getElementById("excelPasteBox").value = "";
+      await fetchMasterData();
+      await refreshAllViews();
+      alert(`Successfully uploaded ${masterRows.length} jobs!`);
+    }
+
+    // ===== 4. STATION LOOKUP PREVIEWS =====
+    function previewMasterLookup(process) {
+      const inputVal = document.getElementById(`input_${process}`).value.trim().toUpperCase();
+      const previewDiv = document.getElementById(`preview_${process}`);
+
+      if (inputVal.length !== 9) {
+        previewDiv.innerHTML = `<p><strong>Status:</strong> Waiting for barcode...</p>`;
+        return;
+      }
+
+      const master = masterRecordsList.find(m => m.job_no === inputVal);
+      if (master) {
+        previewDiv.innerHTML = `<p><strong>Status:</strong> <span class="badge-ok">VALID JOB</span></p>
+                                <p><strong>Part:</strong> ${escapeHtml(master.part_no)} | <strong>Qty:</strong> ${escapeHtml(master.quantity)} | <strong>Target:</strong> ${escapeHtml(master.target_date)}</p>`;
+      } else {
+        previewDiv.innerHTML = `<p><strong>Status:</strong> <span class="badge-err">NOT IN SCHEDULE!</span></p>`;
+      }
+    }
+
+    // ===== 5. SCAN WRITE ENGINE (CLOUD WRITE + BACKFLUSH) =====
+    async function submitStationScan(process, jobNo, { fromCamera = false } = {}) {
+      if (jobNo.length !== 9) {
+        if (!fromCamera) alert("Job Number must be exactly 9 characters!");
+        return { ok: false, message: "Job Number must be 9 characters" };
+      }
+
+      const master = masterRecordsList.find(m => m.job_no === jobNo);
+      if (!master) {
+        const msg = `Job "${jobNo}" not in master schedule.`;
+        if (!fromCamera) alert(`Poka-Yoke Error: ${msg}`);
+        return { ok: false, message: msg };
+      }
+
+      const action = (process === "SHEARING") ? "COMPLETE" : stationMode[process];
+      const statusVal = (action === "START") ? "RUNNING" : "COMPLETE";
+      const timestamp = new Date().toISOString();
+      const statusUpdates = [];
+      const historyInserts = [{
+        job_no: jobNo, part_no: master.part_no, process: process, action: action,
+        quantity: master.quantity, target_date: master.target_date, timestamp: timestamp
+      }];
+
+      statusUpdates.push({
+        jn_process: `${jobNo}_${process}`, job_no: jobNo, part_no: master.part_no,
+        process: process, status: statusVal, quantity: master.quantity,
+        target_date: master.target_date, last_update: timestamp
+      });
+
+      const isStageComplete = (proc) => allActiveStatusesCache.some(
+        r => r.job_no === jobNo && r.process === proc && r.status === "COMPLETE"
+      );
+
+      if (process === "FORMING" || process === "DIPPING") {
+        statusUpdates.push({
+          jn_process: `${jobNo}_SHEARING`, job_no: jobNo, part_no: master.part_no,
+          process: "SHEARING", status: "COMPLETE", quantity: master.quantity,
+          target_date: master.target_date, last_update: timestamp
+        });
+        if (!isStageComplete("SHEARING")) {
+          historyInserts.push({
+            job_no: jobNo, part_no: master.part_no, process: "SHEARING", action: "COMPLETE",
+            quantity: master.quantity, target_date: master.target_date, timestamp: timestamp
+          });
+        }
+      }
+      if (process === "DIPPING") {
+        statusUpdates.push({
+          jn_process: `${jobNo}_FORMING`, job_no: jobNo, part_no: master.part_no,
+          process: "FORMING", status: "COMPLETE", quantity: master.quantity,
+          target_date: master.target_date, last_update: timestamp
+        });
+        if (!isStageComplete("FORMING")) {
+          historyInserts.push({
+            job_no: jobNo, part_no: master.part_no, process: "FORMING", action: "COMPLETE",
+            quantity: master.quantity, target_date: master.target_date, timestamp: timestamp
+          });
+        }
+      }
+
+      const [res1, res2] = await Promise.all([
+        supabaseClient.from('job_history').insert(historyInserts),
+        supabaseClient.from('job_status').upsert(statusUpdates)
+      ]);
+
+      if (res1.error || res2.error) {
+        const errMsg = res1.error?.message || res2.error?.message;
+        if (!fromCamera) alert("Scan failed to save: " + errMsg);
+        return { ok: false, message: "Save failed: " + errMsg };
+      }
+
+      log(`✅ Logged ${process} [${statusVal}] for ${escapeHtml(jobNo)}`);
+      const inputEl = document.getElementById(`input_${process}`);
+      if (inputEl) {
+        inputEl.value = "";
+        previewMasterLookup(process);
+        if (!fromCamera) inputEl.focus();
+      }
+      refreshAllViews();
+      return { ok: true, message: `${jobNo} (${master.part_no}) → ${process} [${statusVal}]` };
+    }
+
+    async function handleShearingScan(event) {
+      event.preventDefault();
+      const inputEl = document.getElementById("input_SHEARING");
+      const jobNo = inputEl.value.trim().toUpperCase();
+      const res = await submitStationScan("SHEARING", jobNo);
+      if (!res.ok) inputEl.select();
+    }
+
+    async function handleStationScan(event, process) {
+      event.preventDefault();
+      const inputEl = document.getElementById(`input_${process}`);
+      const jobNo = inputEl.value.trim().toUpperCase();
+      const res = await submitStationScan(process, jobNo);
+      if (!res.ok) inputEl.select();
+    }
+
+    // ===== 6. DASHBOARD & BOARD RENDERING (CLOUD-SYNCED) =====
+    async function refreshAllViews() {
+      const myRequestId = ++refreshRequestId;
+      const listShearing = document.getElementById("list-shearing");
+      const listForming = document.getElementById("list-forming");
+      const listDipping = document.getElementById("list-dipping");
+      const listOverdue = document.getElementById("list-overdue");
+
+      let activeStatuses;
+      try {
+        activeStatuses = await fetchAllRows('job_status');
+      } catch (error) {
+        log(`❌ Error loading statuses: ${escapeHtml(error.message)}`, true);
+        return;
+      }
+
+      // Discard stale responses if a newer refresh was triggered while awaiting
+      if (myRequestId !== refreshRequestId) return;
+
+      allActiveStatusesCache = activeStatuses || [];
+
+      // Completion Percentages based STRICTLY on Total planned Master Schedule
+      const totalMasterJobs = masterRecordsList.length;
+      const shearingComplete = allActiveStatusesCache.filter(v => v.process === "SHEARING" && v.status === "COMPLETE").length;
+      const formingComplete = allActiveStatusesCache.filter(v => v.process === "FORMING" && v.status === "COMPLETE").length;
+      const dippingComplete = allActiveStatusesCache.filter(v => v.process === "DIPPING" && v.status === "COMPLETE").length;
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const overdueJobsSet = new Set(
+        allActiveStatusesCache
+          .filter(v => {
+            const d = parseLocalDate(v.target_date);
+            return v.status === "RUNNING" && d !== null && d < today;
+          })
+          .map(v => v.job_no)
+      );
+      const overdueCount = overdueJobsSet.size;
+
+      const shearingPct = totalMasterJobs ? ((shearingComplete / totalMasterJobs) * 100).toFixed(1) : "0.0";
+      const formingPct = totalMasterJobs ? ((formingComplete / totalMasterJobs) * 100).toFixed(1) : "0.0";
+      const dippingPct = totalMasterJobs ? ((dippingComplete / totalMasterJobs) * 100).toFixed(1) : "0.0";
+      const overduePct = totalMasterJobs ? ((overdueCount / totalMasterJobs) * 100).toFixed(1) : "0.0";
+
+      document.getElementById("kpi-shearing-pct").innerText = shearingPct + "%";
+      document.getElementById("kpi-shearing-count").innerText = `${shearingComplete} of ${totalMasterJobs} Complete`;
+      updateDonutChart("chart-shearing", shearingPct, "#3498db");
+
+      document.getElementById("kpi-forming-pct").innerText = formingPct + "%";
+      document.getElementById("kpi-forming-count").innerText = `${formingComplete} of ${totalMasterJobs} Complete`;
+      updateDonutChart("chart-forming", formingPct, "#00c0ff");
+
+      document.getElementById("kpi-dipping-pct").innerText = dippingPct + "%";
+      document.getElementById("kpi-dipping-count").innerText = `${dippingComplete} of ${totalMasterJobs} Complete`;
+      updateDonutChart("chart-dipping", dippingPct, "#2ecc71");
+
+      document.getElementById("kpi-overdue-pct").innerText = overduePct + "%";
+      document.getElementById("kpi-overdue-count").innerText = `${overdueCount} Overdue Jobs`;
+      updateDonutChart("chart-overdue", overduePct, "#ff3333");
+
+      renderBoardColumns();
+    }
+
+    // ===== 7. REAL-TIME SEARCH & COLUMN FILTERING =====
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function renderBoardColumns() {
+      const listShearing = document.getElementById("list-shearing");
+      const listForming = document.getElementById("list-forming");
+      const listDipping = document.getElementById("list-dipping");
+      const listOverdue = document.getElementById("list-overdue");
+      const locationDiv = document.getElementById("locationResult");
+      if (locationDiv) locationDiv.style.display = "none";
+
+      const query = document.getElementById("dashboardSearch").value.trim().toUpperCase();
+      const matches = (jobNo, partNo) =>
+        !query || String(jobNo || "").toUpperCase().includes(query) || String(partNo || "").toUpperCase().includes(query);
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      let shearingList = [];
+      let formingList = [];
+      let dippingList = [];
+      let overdueHTML = [];
+
+      allActiveStatusesCache.forEach(v => {
+        const dateObj = parseLocalDate(v.target_date);
+        const isOverdue = (v.status === "RUNNING" && dateObj !== null && dateObj < today);
+        const statusClass = (v.status === "RUNNING") ? "status-running" : "status-complete";
+        const passesFilter = (currentDashboardFilter === "ALL" || v.status === currentDashboardFilter);
+        const passesSearch = matches(v.job_no, v.part_no);
+
+        if (!passesFilter || !passesSearch) return;
+
+        const highlightClass = query ? " highlighted" : "";
+        const safeJob = escapeHtml(v.job_no);
+        const safePart = escapeHtml(v.part_no);
+        const safeQty = escapeHtml(v.quantity);
+        const safeDate = escapeHtml(v.target_date);
+        const safeStatus = escapeHtml(v.status);
+        const safeProcess = escapeHtml(v.process);
+
+        const itemHTML = `
+          <div class="board-item${highlightClass}" data-job="${safeJob}" data-part="${safePart}" data-status="${safeStatus}">
+            <div>
+              <strong>${safeJob}</strong> <span class="meta-text">(${safePart})</span><br>
+              <span class="meta-text">Qty: ${safeQty} | Due: ${safeDate}</span>
+            </div>
+            <span class="${statusClass}">${safeStatus}</span>
+          </div>
+        `;
+        if (v.process === "SHEARING") shearingList.push({ html: itemHTML, time: v.last_update });
+        else if (v.process === "FORMING") formingList.push({ html: itemHTML, time: v.last_update });
+        else if (v.process === "DIPPING") dippingList.push({ html: itemHTML, time: v.last_update });
+
+        if (isOverdue) {
+          overdueHTML.push(`
+            <div class="board-item${highlightClass}" data-job="${safeJob}" data-part="${safePart}" data-status="${safeStatus}" style="border-left: 4px solid #ff3333;">
+              <div>
+                <strong style="color: #ff3333;">${safeJob}</strong> <span class="meta-text">(${safePart})</span><br>
+                <span class="meta-text">Process: ${safeProcess} | Due: ${safeDate}</span>
+              </div>
+              <span class="${statusClass}">${safeStatus}</span>
+            </div>
+          `);
+        }
+      });
+
+      const sortRecent = (list) => {
+        const sorted = list.sort((a, b) => new Date(b.time) - new Date(a.time));
+        return (query ? sorted : sorted.slice(0, 20)).map(i => i.html).join("");
+      };
+
+      listShearing.innerHTML = sortRecent(shearingList);
+      listForming.innerHTML = sortRecent(formingList);
+      listDipping.innerHTML = sortRecent(dippingList);
+      listOverdue.innerHTML = overdueHTML.join("");
+    }
+
+    function handleSearchFilter() {
+      renderBoardColumns();
+    }
+
+    // ===== 8. CLOUD CSV EXPORT & DATABASE RESET =====
+    function downloadCSVBlob(filename, csvText) {
+      const blob = new Blob(["\uFEFF" + csvText], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+
+    async function exportToCSV(tableName) {
+      log(`Fetching ${escapeHtml(tableName)} from Cloud for CSV export...`);
+      let data;
+      try {
+        data = await fetchAllRows(tableName);
+      } catch (error) {
+        alert("Export Error: " + error.message);
+        return;
+      }
+      if (!data || data.length === 0) {
+        alert(`No records found in ${tableName} to export!`);
+        return;
+      }
+
+      const headers = Object.keys(data[0]).join(",");
+      const rows = data.map(row => Object.values(row).map(val => `"${String(val ?? '').replace(/"/g, '""')}"`).join(","));
+      downloadCSVBlob(`${tableName}_export_${new Date().toISOString().slice(0,10)}.csv`, [headers, ...rows].join("\n"));
+      log(`✅ Exported ${data.length} rows from ${escapeHtml(tableName)} to CSV.`);
+    }
+
+    async function clearAllDatabases() {
+      const confirmation = prompt("DANGER: Wiping out the database will clear ALL cloud entries across all PCs!\nType DELETE ALL to confirm:");
+      if (confirmation !== "DELETE ALL") return;
+
+      log("Clearing Database Tables on Cloud...");
+      const [r1, r2, r3] = await Promise.all([
+        supabaseClient.from('master_data').delete().neq('job_no', '_'),
+        supabaseClient.from('job_status').delete().neq('job_no', '_'),
+        supabaseClient.from('job_history').delete().neq('job_no', '_')
+      ]);
+
+      const err = r1.error || r2.error || r3.error;
+      if (err) {
+        log(`❌ Clear Error: ${escapeHtml(err.message)}`, true);
+        alert("Failed to clear databases: " + err.message);
+        return;
+      }
+
+      log("✅ All cloud databases cleared.");
+      await fetchMasterData();
+      await refreshAllViews();
+      alert("All cloud data cleared successfully.");
+    }
+
+    // ===== 8B. CLIP OUTPUT MONITOR RENDERING, HOLIDAY SYNC & EXPORT =====
+    let supabaseHolidaysReady = true;
+
+    async function fetchPublicHolidaysFromSupabase() {
+      if (!supabaseClient || !supabaseHolidaysReady) return;
+      try {
+        const { data, error } = await supabaseClient.from('public_holidays').select('*');
+        if (error) {
+          supabaseHolidaysReady = false;
+          log(`ℹ️ Using local holiday cache (create Supabase table 'public_holidays' for multi-PC sync).`);
+          return;
+        }
+        if (data && data.length > 0) {
+          const cloudMap = {};
+          data.forEach(r => { if (r.holiday_date) cloudMap[r.holiday_date] = r.name || "Public Holiday"; });
+          holidaysMap = cloudMap;
+          saveHolidaysLocal();
+        } else {
+          // Seed Supabase with built-in 2026 Selangor holidays on first use
+          const seedRows = Object.entries(DEFAULT_2026_SELANGOR_HOLIDAYS).map(([holiday_date, name]) => ({ holiday_date, name }));
+          await supabaseClient.from('public_holidays').upsert(seedRows);
+        }
+      } catch (err) {
+        log(`⚠️ Holiday sync fallback to local cache: ${escapeHtml(err.message)}`);
+      }
+    }
+
+    async function refreshPublicHolidays() {
+      const { year } = getSelectedClipYearMonth();
+      log(`Fetching Malaysia/Selangor public holidays for ${year}...`);
+
+      const selangorRows = [];
+      let fetchedSource = "";
+
+      // 1. Try dedicated Malaysia Holiday API (Selangor = SGR)
+      try {
+        const resp = await fetch(`https://malaysia-holiday.dydxsoft.my/api/v1/holidays?year=${year}&state=SGR`);
+        const raw = await resp.text();
+        if (resp.ok && raw.trim()) {
+          const parsed = JSON.parse(raw);
+          const items = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.data) ? parsed.data : (Array.isArray(parsed.holidays) ? parsed.holidays : []));
+          items.forEach(h => {
+            const dateStr = (h.date || h.holiday_date || "").slice(0, 10);
+            const name = h.name || h.localName || h.description || "Public Holiday";
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+              holidaysMap[dateStr] = name;
+              selangorRows.push({ holiday_date: dateStr, name });
+            }
+          });
+          if (selangorRows.length > 0) fetchedSource = "Malaysia Holiday API";
+        }
+      } catch (e) {
+        console.warn("Malaysia Holiday API failed:", e);
+      }
+
+      // 2. Fallback to Nager.Date API if first API returned nothing
+      if (selangorRows.length === 0) {
+        try {
+          const resp = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/MY`);
+          const raw = await resp.text();
+          if (resp.ok && raw.trim()) {
+            const list = JSON.parse(raw);
+            if (Array.isArray(list)) {
+              list.forEach(h => {
+                const isNational = h.global === true;
+                const isSelangor = Array.isArray(h.counties) && h.counties.includes("MY-10");
+                if ((isNational || isSelangor) && h.date) {
+                  const name = h.localName || h.name || "Public Holiday";
+                  holidaysMap[h.date] = name;
+                  selangorRows.push({ holiday_date: h.date, name });
+                }
+              });
+              if (selangorRows.length > 0) fetchedSource = "Nager.Date API";
+            }
+          }
+        } catch (e) {
+          console.warn("Nager.Date API failed:", e);
+        }
+      }
+
+      // 3. Fallback to built-in 2026 Selangor list if APIs returned empty
+      if (selangorRows.length === 0 && year === 2026) {
+        Object.entries(DEFAULT_2026_SELANGOR_HOLIDAYS).forEach(([holiday_date, name]) => {
+          holidaysMap[holiday_date] = name;
+          selangorRows.push({ holiday_date, name });
+        });
+        fetchedSource = "Built-in 2026 Selangor list";
+      }
+
+      if (selangorRows.length === 0) {
+        log(`⚠️ No API holiday data available for ${year}. Use 'Add / Override Holiday' above.`);
+        alert(`No automatic holiday data returned for ${year}. You can add holidays manually using 'Add / Override Holiday'.`);
+        return;
+      }
+
+      saveHolidaysLocal();
+
+      if (supabaseClient && supabaseHolidaysReady) {
+        const { error } = await supabaseClient.from('public_holidays').upsert(selangorRows);
+        if (error) {
+          supabaseHolidaysReady = false;
+          log(`✅ Loaded ${selangorRows.length} holidays for ${year} (${fetchedSource}) locally.`);
+        } else {
+          log(`✅ Synced ${selangorRows.length} holidays for ${year} (${fetchedSource}) to Supabase.`);
+        }
+      } else {
+        log(`✅ Cached ${selangorRows.length} holidays for ${year} (${fetchedSource}) locally.`);
+      }
+
+      renderClipOutputPage();
+    }
+
+    async function addCustomHoliday() {
+      const dateEl = document.getElementById("customHolidayDate");
+      const nameEl = document.getElementById("customHolidayName");
+      const holidayDate = (dateEl?.value || "").trim();
+      const holidayName = (nameEl?.value || "").trim() || "Public Holiday";
+      if (!holidayDate) { alert("Please select a holiday date."); return; }
+
+      holidaysMap[holidayDate] = holidayName;
+      saveHolidaysLocal();
+
+      if (supabaseClient && supabaseHolidaysReady) {
+        const { error } = await supabaseClient.from('public_holidays').upsert({ holiday_date: holidayDate, name: holidayName });
+        if (error) {
+          supabaseHolidaysReady = false;
+          log(`✅ Saved holiday ${escapeHtml(holidayDate)} (${escapeHtml(holidayName)}) locally.`);
+        } else {
+          log(`✅ Saved holiday ${escapeHtml(holidayDate)} (${escapeHtml(holidayName)}) to Supabase.`);
+        }
+      } else {
+        log(`✅ Saved holiday ${escapeHtml(holidayDate)} (${escapeHtml(holidayName)}) locally.`);
+      }
+
+      if (nameEl) nameEl.value = "";
+      renderClipOutputPage();
+    }
+
+    async function removeCustomHoliday(isoKey) {
+      if (!confirm(`Remove public holiday on ${isoKey}?`)) return;
+      delete holidaysMap[isoKey];
+      saveHolidaysLocal();
+
+      if (supabaseClient && supabaseHolidaysReady) {
+        const { error } = await supabaseClient.from('public_holidays').delete().eq('holiday_date', isoKey);
+        if (error) {
+          supabaseHolidaysReady = false;
+          log(`✅ Removed holiday ${escapeHtml(isoKey)} locally.`);
+        } else {
+          log(`✅ Removed holiday ${escapeHtml(isoKey)} from Supabase.`);
+        }
+      } else {
+        log(`✅ Removed holiday ${escapeHtml(isoKey)} locally.`);
+      }
+      renderClipOutputPage();
+    }
+
+    async function fetchDailyTargetOverridesFromSupabase() {
+      if (!supabaseClient || !supabaseOverridesReady) return;
+      try {
+        const { data, error } = await supabaseClient.from('daily_target_overrides').select('*');
+        if (error) {
+          supabaseOverridesReady = false;
+          return;
+        }
+        if (data) {
+          const map = {};
+          data.forEach(r => { if (r.target_date) map[r.target_date] = Number(r.target_qty) || 0; });
+          dailyTargetOverrides = map;
+          saveDailyTargetOverridesLocal();
+        }
+      } catch {
+        supabaseOverridesReady = false;
+      }
+    }
+
+    async function overrideDailyTarget(isoKey, currentTarget) {
+      const input = prompt(`Override Daily Target for ${isoKey} (leave blank to reset to default):`, String(currentTarget));
+      if (input === null) return;
+
+      const trimmed = input.trim();
+      if (trimmed === "") {
+        delete dailyTargetOverrides[isoKey];
+        saveDailyTargetOverridesLocal();
+        if (supabaseClient && supabaseOverridesReady) {
+          const { error } = await supabaseClient.from('daily_target_overrides').delete().eq('target_date', isoKey);
+          if (error) supabaseOverridesReady = false;
+        }
+        log(`🔄 Reset Daily Target for ${escapeHtml(isoKey)} to default.`);
+        renderClipOutputPage();
+        return;
+      }
+
+      const parsed = Number(trimmed);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        alert("Please enter a valid number (0 or greater).");
+        return;
+      }
+
+      const newQty = Math.round(parsed);
+      dailyTargetOverrides[isoKey] = newQty;
+      saveDailyTargetOverridesLocal();
+
+      if (supabaseClient && supabaseOverridesReady) {
+        const { error } = await supabaseClient.from('daily_target_overrides').upsert({ target_date: isoKey, target_qty: newQty });
+        if (error) supabaseOverridesReady = false;
+      }
+
+      log(`✏️ Overrode Daily Target for ${escapeHtml(isoKey)} to ${newQty.toLocaleString()}.`);
+      renderClipOutputPage();
+    }
+
+    function getSelectedClipYearMonth() {
+      const picker = document.getElementById("clipMonthPicker");
+      const val = picker ? picker.value : "2026-12";
+      const [y, m] = (val || "2026-12").split("-").map(Number);
+      return { year: y || 2026, month: m || 12 };
+    }
+
+    function getClipMonthlyWeekdayReport(year, month) {
+      const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const actualMap = new Map(scheduleData.map(d => [d.date, Number(d.quantity) || 0]));
+      const daysInMonth = new Date(year, month, 0).getDate();
+
+      const weeks = [];
+      let currentWeek = null;
+      let weekNumber = 0;
+
+      let holidayCount = 0;
+      let workingDaysCount = 0;
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dt = new Date(year, month - 1, day);
+        const dow = dt.getDay();
+        if (dow === 0) continue; // Working days (Mon-Sat)
+
+        if (!currentWeek || dow === 1) {
+          weekNumber++;
+          currentWeek = { weekLabel: `Week ${weekNumber}`, days: [], target: 0, actual: 0, variance: 0 };
+          weeks.push(currentWeek);
+        }
+
+        const dd = String(day).padStart(2, "0");
+        const mm = String(month).padStart(2, "0");
+        const dateKey = `${dd}/${mm}`;
+        const isoKey = `${year}-${mm}-${dd}`;
+        const holidayName = holidaysMap[isoKey] || null;
+        const defaultTarget = holidayName ? 0 : DAILY_FG_TARGET;
+        const isOverridden = Object.prototype.hasOwnProperty.call(dailyTargetOverrides, isoKey);
+        const target = isOverridden ? Number(dailyTargetOverrides[isoKey]) : defaultTarget;
+        if (holidayName) holidayCount++;
+        else workingDaysCount++;
+
+        const actual = actualMap.has(dateKey) ? actualMap.get(dateKey) : 0;
+        const variance = actual - target;
+
+        currentWeek.days.push({
+          weekLabel: currentWeek.weekLabel,
+          dateKey,
+          isoKey,
+          dayName: dayNames[dow],
+          holidayName,
+          isOverridden,
+          target,
+          actual,
+          variance
+        });
+        currentWeek.target += target;
+        currentWeek.actual += actual;
+        currentWeek.variance += variance;
+      }
+
+      const totalTarget = weeks.reduce((s, w) => s + w.target, 0);
+      const totalActual = weeks.reduce((s, w) => s + w.actual, 0);
+      const totalVariance = totalActual - totalTarget;
+      return { weeks, totalTarget, totalActual, totalVariance, holidayCount, workingDaysCount };
+    }
+
+    function formatVarianceCell(variance) {
+      const cls = variance >= 0 ? "clip-variance-positive" : "clip-variance-negative";
+      const sign = variance > 0 ? "+" : "";
+      return `<td class="${cls}">${sign}${variance.toLocaleString()}</td>`;
+    }
+
+    function renderClipOutputPage() {
+      const { year, month } = getSelectedClipYearMonth();
+      const report = getClipMonthlyWeekdayReport(year, month);
+
+      const pct = report.totalTarget ? Math.round((report.totalActual / report.totalTarget) * 100) : 0;
+      const sign = report.totalVariance > 0 ? "+" : "";
+      document.getElementById("clip-summary-actual").innerText = report.totalActual.toLocaleString();
+      document.getElementById("clip-summary-target").innerText = report.totalTarget.toLocaleString();
+      document.getElementById("clip-summary-target-sub").innerText = `Monthly Target (${report.workingDaysCount} working days × 2,000, ${report.holidayCount} PH)`;
+      document.getElementById("clip-summary-pct").innerText = `${pct}%`;
+      const varEl = document.getElementById("clip-summary-variance");
+      varEl.innerText = `${sign}${report.totalVariance.toLocaleString()}`;
+      varEl.style.color = report.totalVariance >= 0 ? "#2ecc71" : "#e74c3c";
+
+      const colGroupHtml = `
+        <colgroup>
+          <col style="width: 14%;">
+          <col style="width: 38%;">
+          <col style="width: 16%;">
+          <col style="width: 16%;">
+          <col style="width: 16%;">
+        </colgroup>
+      `;
+
+      const container = document.getElementById("clip-weeks-container");
+      if (container) {
+        const blocksHtml = report.weeks.map(wk => {
+          const firstDate = wk.days[0]?.dateKey || "";
+          const lastDate = wk.days[wk.days.length - 1]?.dateKey || "";
+
+          const dayRows = wk.days.map(d => {
+            const holidayBadge = d.holidayName ? ` <span style="background:#5c2b29; color:#ffb3b3; padding:2px 6px; border-radius:4px; font-size:11px;">PH: ${escapeHtml(d.holidayName)} <button type="button" onclick="removeCustomHoliday('${escapeHtml(d.isoKey)}')" title="Remove holiday" style="background:none; border:none; color:#fff; cursor:pointer; font-weight:bold; padding:0 2px;">×</button></span>` : "";
+            const overrideTag = d.isOverridden ? ` <span style="color:#ffc107; font-size:11px;">(Edited)</span>` : "";
+            const overrideBtn = `<button type="button" onclick="overrideDailyTarget('${escapeHtml(d.isoKey)}', ${d.target})" title="Override Daily Target" aria-label="Override Daily Target" style="margin-left:6px; padding:1px 5px; font-size:11px; background:#2a3b4c; color:#00c0ff; border:1px solid #3d566e; border-radius:3px; cursor:pointer;">✏️</button>`;
+            const rowBg = d.holidayName ? ` style="background:#1c1416;"` : "";
+            return `
+              <tr${rowBg}>
+                <td>${escapeHtml(d.dateKey)}</td>
+                <td>${escapeHtml(d.dayName)}${holidayBadge}</td>
+                <td>${d.target.toLocaleString()}${overrideTag}${overrideBtn}</td>
+                <td>${d.actual.toLocaleString()}</td>
+                ${formatVarianceCell(d.variance)}
+              </tr>
+            `;
+          }).join("");
+
+          return `
+            <div style="margin-bottom: 22px; border: 1px solid #2e3b4e; border-radius: 6px; overflow: hidden; background: #141414;">
+              <div style="background: #1c2833; padding: 10px 14px; font-weight: bold; color: #00c0ff; border-bottom: 2px solid #0056b3; display: flex; justify-content: space-between; align-items: center;">
+                <span>${escapeHtml(wk.weekLabel)} (${escapeHtml(firstDate)} – ${escapeHtml(lastDate)})</span>
+                <span style="font-size: 12px; color: #bbb;">${wk.days.length} working days</span>
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="clip-table" style="min-width: 600px;">
+                  ${colGroupHtml}
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Weekday</th>
+                      <th>Daily Target</th>
+                      <th>Actual Output</th>
+                      <th>Variance</th>
+                    </tr>
+                  </thead>
+                  <tbody>${dayRows}</tbody>
+                  <tfoot>
+                    <tr style="background:#16202a;">
+                      <td colspan="2"><strong>${escapeHtml(wk.weekLabel)} Subtotal</strong></td>
+                      <td><strong>${wk.target.toLocaleString()}</strong></td>
+                      <td><strong>${wk.actual.toLocaleString()}</strong></td>
+                      ${formatVarianceCell(wk.variance)}
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          `;
+        });
+
+        blocksHtml.push(`
+          <div style="overflow-x:auto; border: 1px solid #00c0ff; border-radius: 6px; overflow: hidden;">
+            <table class="clip-table" style="min-width: 600px;">
+              ${colGroupHtml}
+              <tfoot>
+                <tr>
+                  <td colspan="2"><strong>MONTHLY TOTAL</strong></td>
+                  <td><strong>${report.totalTarget.toLocaleString()}</strong></td>
+                  <td><strong>${report.totalActual.toLocaleString()}</strong></td>
+                  ${formatVarianceCell(report.totalVariance)}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        `);
+
+        container.innerHTML = blocksHtml.join("");
+      }
+
+      renderClipDailySchedule();
+      renderClipCharts(report);
+    }
+
+    function renderClipDailySchedule() {
+      const grid = document.getElementById("clip-daily-schedule-grid");
+      const countEl = document.getElementById("clip-tracked-days-count");
+      if (countEl) countEl.innerText = scheduleData.length;
+      if (!grid) return;
+      grid.innerHTML = scheduleData.map(item => `
+        <div class="schedule-day-card">
+          <div class="day-date">${escapeHtml(item.date)}</div>
+          <div class="day-qty">${Number(item.quantity).toLocaleString()}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderClipCharts(report) {
+      if (!report) {
+        const { year, month } = getSelectedClipYearMonth();
+        report = getClipMonthlyWeekdayReport(year, month);
+      }
+
+      const weeklyCanvas = document.getElementById("clip-weekly-chart");
+      if (weeklyCanvas && weeklyCanvas.getContext && report.weeks.length > 0) {
+        const ctx = weeklyCanvas.getContext("2d");
+        const w = weeklyCanvas.width, h = weeklyCanvas.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = "#111";
+        ctx.fillRect(0, 0, w, h);
+
+        const maxVal = Math.max(...report.weeks.map(x => Math.max(x.target, x.actual)), 1);
+        const pad = 35;
+        const groupW = (w - pad * 2) / report.weeks.length;
+
+        report.weeks.forEach((wk, i) => {
+          const x = pad + i * groupW + 10;
+          const barW = Math.max((groupW - 24) / 2, 8);
+          const targetH = (wk.target / maxVal) * (h - pad * 2);
+          const actualH = (wk.actual / maxVal) * (h - pad * 2);
+
+          ctx.fillStyle = "#555";
+          ctx.fillRect(x, h - pad - targetH, barW, targetH);
+          ctx.fillStyle = wk.actual >= wk.target ? "#2ecc71" : "#00c0ff";
+          ctx.fillRect(x + barW + 4, h - pad - actualH, barW, actualH);
+
+          ctx.fillStyle = "#ccc";
+          ctx.font = "11px Arial";
+          ctx.fillText(wk.weekLabel, x, h - 12);
+        });
+      }
+
+      const dailyCanvas = document.getElementById("clip-daily-chart");
+      const allDays = report.weeks.flatMap(w => w.days);
+      if (dailyCanvas && dailyCanvas.getContext && allDays.length > 0) {
+        const ctx = dailyCanvas.getContext("2d");
+        const w = dailyCanvas.width, h = dailyCanvas.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = "#111";
+        ctx.fillRect(0, 0, w, h);
+
+        let running = 0;
+        const cumulative = allDays.map(d => {
+          running += d.actual;
+          return { date: d.dateKey, total: running };
+        });
+        const maxVal = Math.max(cumulative[cumulative.length - 1].total, 1);
+        const pad = 35;
+        const stepX = cumulative.length > 1 ? (w - pad * 2) / (cumulative.length - 1) : 0;
+
+        ctx.strokeStyle = "#00c0ff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        cumulative.forEach((pt, i) => {
+          const x = pad + i * stepX;
+          const y = h - pad - (pt.total / maxVal) * (h - pad * 2);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        ctx.fillStyle = "#2ecc71";
+        cumulative.forEach((pt, i) => {
+          const x = pad + i * stepX;
+          const y = h - pad - (pt.total / maxVal) * (h - pad * 2);
+          ctx.beginPath();
+          ctx.arc(x, y, 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+    }
+
+    function exportClipDataCSV() {
+      const { year, month } = getSelectedClipYearMonth();
+      const report = getClipMonthlyWeekdayReport(year, month);
+      const lines = ["Week,Date,Day,Daily Target,Actual Output,Variance,Performance"];
+      report.weeks.forEach(wk => {
+        wk.days.forEach(d => {
+          const pct = d.target > 0 ? `${Math.round((d.actual / d.target) * 100)}%` : "PH";
+          const dayLabel = d.holidayName ? `${d.dayName} (PH: ${d.holidayName})` : d.dayName;
+          lines.push(`"${d.weekLabel}","${d.dateKey}","${dayLabel}",${d.target},${d.actual},${d.variance},${pct}`);
+        });
+      });
+      downloadCSVBlob(`clip_weekday_variance_${year}_${String(month).padStart(2, "0")}.csv`, lines.join("\n"));
+      log("✅ Exported Clip Output weekday variance to CSV.");
+    }
+
+    // ===== 9. MOBILE CAMERA BARCODE SCANNER (CONTINUOUS AUTO-SUBMIT) =====
+    let html5QrCode = null;
+    let activeCameraProcess = null;
+    let lastCameraScanJob = "";
+    let lastCameraScanTime = 0;
+    let isCameraSubmitting = false;
+    let cameraScanCount = 0;
+
+    function updateCameraStatus(text, color = "#ccc", borderColor = "#333") {
+      const el = document.getElementById("camStatus");
+      if (!el) return;
+      el.style.color = color;
+      el.style.borderColor = borderColor;
+      el.innerHTML = text;
+    }
+
+    function openCameraScanner(process) {
+      if (typeof Html5Qrcode === "undefined") {
+        alert("Camera scanner library failed to load. Check internet connection.");
+        return;
+      }
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+        alert("Camera requires HTTPS! Host this index.html file on Cloudflare Pages to scan with your phone.");
+        return;
+      }
+
+      activeCameraProcess = process;
+      lastCameraScanJob = "";
+      lastCameraScanTime = 0;
+      isCameraSubmitting = false;
+      cameraScanCount = 0;
+
+      const modeLabel = (process === "SHEARING") ? "COMPLETE" : stationMode[process];
+      document.getElementById("camTitle").innerText = `Continuous Scan: ${process} (${modeLabel})`;
+      updateCameraStatus("Point camera at barcodes — auto-submits each scan");
+      document.getElementById("camModal").classList.add("open");
+
+      html5QrCode = new Html5Qrcode("qr-reader");
+      const config = {
+        fps: 10,
+        qrbox: { width: 280, height: 120 },
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.CODE_93,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.QR_CODE
+        ]
+      };
+
+      html5QrCode.start(
+        { facingMode: "environment" },
+        config,
+        async (decodedText) => {
+          const cleanJob = decodedText.trim().toUpperCase();
+          if (cleanJob.length !== 9) return;
+
+          const now = Date.now();
+          if (isCameraSubmitting || (cleanJob === lastCameraScanJob && (now - lastCameraScanTime) < 2500)) {
+            return;
+          }
+
+          isCameraSubmitting = true;
+          lastCameraScanJob = cleanJob;
+          lastCameraScanTime = now;
+          updateCameraStatus(`⏳ Saving ${escapeHtml(cleanJob)}...`, "#ffc107", "#ffc107");
+
+          const res = await submitStationScan(activeCameraProcess, cleanJob, { fromCamera: true });
+          if (res.ok) {
+            cameraScanCount++;
+            if (navigator.vibrate) navigator.vibrate(80);
+            updateCameraStatus(`✅ [${cameraScanCount}] ${escapeHtml(res.message)}`, "#2ecc71", "#2ecc71");
+          } else {
+            updateCameraStatus(`❌ ${escapeHtml(res.message)}`, "#ff5555", "#ff5555");
+          }
+          isCameraSubmitting = false;
+        },
+        () => {}
+      ).catch(err => {
+        alert("Camera start failed: " + err);
+        closeCameraScanner();
+      });
+    }
+
+    function closeCameraScanner() {
+      const modal = document.getElementById("camModal");
+      if (modal) modal.classList.remove("open");
+      if (html5QrCode) {
+        const scannerInstance = html5QrCode;
+        html5QrCode = null;
+        scannerInstance.stop().then(() => {
+          scannerInstance.clear();
+        }).catch(() => {});
+      }
+    }
+
+    // Initialize on load
+    document.addEventListener('DOMContentLoaded', function() {
+      init();
+    });
+  </script>
+</body>
+</html>
